@@ -64,6 +64,16 @@ canvas {
   margin-top: 6px;
   font-style: italic;
 }
+.conn {
+  margin-top: 6px;
+  font-size: 11px;
+}
+.conn.online {
+  color: var(--accent);
+}
+.conn.offline {
+  color: #d9534f;
+}
 .brain {
   margin-top: 6px;
   font-size: 11px;

@@ -1,0 +1,96 @@
+import type { EmoteKind, Expression } from '../sim/expressions'
+import type { TurtleBody, Vec2 } from '../sim/motion'
+import type { WorldObject } from '../sim/objects'
+import type { Weather } from '../sim/weather'
+
+/** Commands the browser may send. Mirrors server/app/commands.py. */
+export type Command =
+  | { type: 'walk_to'; x: number; z: number }
+  | { type: 'visit'; id: string }
+  | { type: 'drive'; forward: number; turn: number; run: boolean }
+  | { type: 'emote'; kind: EmoteKind }
+  | { type: 'expression'; expression: Expression; seconds?: number }
+  | { type: 'set_time_scale'; scale: number }
+  | { type: 'set_time_of_day'; hours: number }
+  | { type: 'set_weather'; weather: Weather; instant?: boolean }
+  | { type: 'set_auto_weather'; enabled: boolean }
+
+export interface StateMessage {
+  type: 'state'
+  day: number
+  timeOfDay: number
+  timeScale: number
+  weather: Weather
+  autoWeather: boolean
+  overcast: number
+  body: TurtleBody
+  target: Vec2 | null
+  emote: { kind: EmoteKind; elapsed: number; duration: number } | null
+  expression: Expression
+  activity: string
+}
+
+export type ServerMessage =
+  | StateMessage
+  | { type: 'objects'; version: number; objects: WorldObject[] }
+  | { type: 'error'; message: string }
+
+export type ConnectionStatus = 'connecting' | 'online' | 'offline'
+
+/** A WebSocket to the server that reconnects with backoff when the server restarts. */
+export class Connection {
+  private ws: WebSocket | null = null
+  private retries = 0
+  private timer: ReturnType<typeof setTimeout> | null = null
+  private closed = false
+
+  constructor(
+    private readonly url: string,
+    private readonly onMessage: (msg: ServerMessage) => void,
+    private readonly onStatus: (status: ConnectionStatus) => void,
+  ) {}
+
+  connect(): void {
+    this.closed = false
+    this.onStatus('connecting')
+    const ws = new WebSocket(this.url)
+    this.ws = ws
+    ws.onopen = () => {
+      this.retries = 0
+      this.onStatus('online')
+    }
+    ws.onmessage = (e) => {
+      try {
+        this.onMessage(JSON.parse(e.data as string) as ServerMessage)
+      } catch (err) {
+        console.warn('bad message from server', err)
+      }
+    }
+    ws.onclose = () => {
+      if (this.ws !== ws) return
+      this.ws = null
+      this.onStatus('offline')
+      if (!this.closed) {
+        const delay = Math.min(5000, 500 * 2 ** this.retries++)
+        this.timer = setTimeout(() => this.connect(), delay)
+      }
+    }
+  }
+
+  send(cmd: Command): void {
+    if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(cmd))
+  }
+
+  close(): void {
+    this.closed = true
+    if (this.timer) clearTimeout(this.timer)
+    const ws = this.ws
+    this.ws = null
+    ws?.close()
+  }
+}
+
+export function defaultServerUrl(): string {
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws'
+  return `${proto}://${location.host}/ws`
+}

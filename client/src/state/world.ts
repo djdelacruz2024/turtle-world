@@ -1,22 +1,28 @@
 import { create } from 'zustand'
-import { sunElevation } from '../sim/clock'
 import {
-  EMOTE_DURATION,
-  type EmoteKind,
-  type Expression,
-} from '../sim/expressions'
-import { approach } from '../sim/math'
-import { stepBody, type TurtleBody, type Vec2 } from '../sim/motion'
-import { generateStarterWorld, INTERACT_RADIUS, type WorldObject } from '../sim/objects'
-import { nextWeather, OVERCAST, type Weather } from '../sim/weather'
+  Connection,
+  type Command,
+  type ConnectionStatus,
+  defaultServerUrl,
+  type ServerMessage,
+  type StateMessage,
+} from '../net/connection'
+import type { EmoteKind, Expression } from '../sim/expressions'
+import { wrapAngle } from '../sim/math'
+import type { TurtleBody, Vec2 } from '../sim/motion'
+import type { WorldObject } from '../sim/objects'
+import type { Weather } from '../sim/weather'
 
 /**
- * Client-side world state.
+ * The browser's view of the world.
  *
- * In M1 the browser runs the simulation itself. In M2 the server becomes the
- * authority and this store just mirrors what it streams over the WebSocket;
- * `tick` will shrink to interpolation.
+ * The server is the authority: it simulates the world and streams snapshots ~10x/second.
+ * This store mirrors those snapshots and smooths the turtle's motion between them so he
+ * moves at the display's frame rate. Commands go to the server; nothing here changes the
+ * world directly.
  */
+
+export const REAL_TIME_SCALE = 1 / 60
 
 export interface Emote {
   kind: EmoteKind
@@ -24,183 +30,159 @@ export interface Emote {
   duration: number
 }
 
-export interface DriveInput {
-  forward: number
-  turn: number
-  run: boolean
-}
-
-/** One game hour per real minute. */
-export const REAL_TIME_SCALE = 1 / 60
-
 interface WorldState {
+  status: ConnectionStatus
+  lastError: string | null
+
   day: number
   timeOfDay: number
-  /** Game hours per real second. */
   timeScale: number
-
   weather: Weather
   autoWeather: boolean
-  /** Current sky greyness, blending toward OVERCAST[weather]. */
   overcast: number
-  hoursUntilWeatherChange: number
 
+  /** Smoothed body used for rendering. */
   body: TurtleBody
+  /** Latest authoritative body and when it arrived (performance.now ms). */
+  server: { body: TurtleBody; at: number } | null
   target: Vec2 | null
-  /** The object the turtle is walking toward to interact with. */
-  interactWith: WorldObject | null
-
-  /** Temporary expression override (e.g. delighted by a flower), or null for the mood default. */
-  expressionOverride: Expression | null
-  expressionTimer: number
   emote: Emote | null
-
-  objects: WorldObject[]
-  /** A short line describing what the turtle is doing, for the HUD. */
+  expression: Expression
   activity: string
 
-  setTimeScale: (scale: number) => void
-  setTimeOfDay: (t: number) => void
-  setWeather: (w: Weather) => void
-  setAutoWeather: (on: boolean) => void
+  objects: WorldObject[]
+
+  connect: () => () => void
+  send: (cmd: Command) => void
+  receive: (msg: ServerMessage) => void
+  /** Per-frame smoothing between server snapshots. */
+  interpolate: (dt: number) => void
+
   walkTo: (p: Vec2) => void
   visit: (obj: WorldObject) => void
   playEmote: (kind: EmoteKind) => void
   showExpression: (e: Expression, seconds?: number) => void
-  tick: (dt: number, input: DriveInput) => void
+  setTimeScale: (scale: number) => void
+  setTimeOfDay: (hours: number) => void
+  setWeather: (w: Weather, instant?: boolean) => void
+  setAutoWeather: (on: boolean) => void
 }
 
-const REACTIONS: Record<
-  WorldObject['kind'],
-  { emote: EmoteKind; expression: Expression; line: string }
-> = {
-  flower: { emote: 'sniff', expression: 'happy', line: 'Smelling a flower' },
-  tree: { emote: 'lookUp', expression: 'curious', line: 'Looking up at a tree' },
-  pine: { emote: 'lookUp', expression: 'curious', line: 'Admiring a pine' },
-  rock: { emote: 'nod', expression: 'curious', line: 'Inspecting a rock' },
-  bush: { emote: 'hop', expression: 'happy', line: 'Bouncing by a bush' },
-}
+let connection: Connection | null = null
 
-export function moodExpression(s: Pick<WorldState, 'timeOfDay' | 'body'>): Expression {
-  const night = sunElevation(s.timeOfDay) < -0.1
-  return night && s.body.action === 'idle' ? 'sleepy' : 'content'
+function applyState(msg: StateMessage, prev: WorldState): Partial<WorldState> {
+  const now = performance.now()
+  return {
+    day: msg.day,
+    timeOfDay: msg.timeOfDay,
+    timeScale: msg.timeScale,
+    weather: msg.weather,
+    autoWeather: msg.autoWeather,
+    overcast: msg.overcast,
+    server: { body: msg.body, at: now },
+    // First snapshot: start exactly where the server says.
+    body: prev.server ? prev.body : { ...msg.body },
+    target: msg.target,
+    emote: msg.emote,
+    expression: msg.expression,
+    activity: msg.activity,
+  }
 }
 
 export const useWorld = create<WorldState>((set, get) => ({
-  day: 1,
-  timeOfDay: 8,
-  timeScale: REAL_TIME_SCALE,
+  status: 'connecting',
+  lastError: null,
 
+  day: 1,
+  timeOfDay: 10,
+  timeScale: REAL_TIME_SCALE,
   weather: 'clear',
   autoWeather: true,
   overcast: 0,
-  hoursUntilWeatherChange: 3,
 
   body: { x: 0, z: 0, heading: 0.6, speed: 0, action: 'idle' },
+  server: null,
   target: null,
-  interactWith: null,
-
-  expressionOverride: null,
-  expressionTimer: 0,
   emote: null,
+  expression: 'content',
+  activity: 'Connecting…',
 
-  objects: generateStarterWorld(),
-  activity: 'Waking up in the meadow',
+  objects: [],
 
-  setTimeScale: (timeScale) => set({ timeScale }),
-  setTimeOfDay: (timeOfDay) => set({ timeOfDay }),
-  setWeather: (weather) => set({ weather, autoWeather: false }),
-  setAutoWeather: (autoWeather) => set({ autoWeather }),
-
-  walkTo: (p) => set({ target: p, interactWith: null, activity: 'Wandering' }),
-
-  visit: (obj) => {
-    const { body } = get()
-    // Stop just short of the object, on the side the turtle is coming from.
-    const dx = body.x - obj.x
-    const dz = body.z - obj.z
-    const d = Math.hypot(dx, dz) || 1
-    const r = INTERACT_RADIUS[obj.kind] * obj.scale
-    set({
-      target: { x: obj.x + (dx / d) * r, z: obj.z + (dz / d) * r },
-      interactWith: obj,
-      activity: `Heading to a ${obj.kind}`,
-    })
+  connect: () => {
+    connection?.close()
+    const conn = new Connection(
+      defaultServerUrl(),
+      (msg) => get().receive(msg),
+      (status) => set({ status }),
+    )
+    connection = conn
+    conn.connect()
+    return () => {
+      conn.close()
+      if (connection === conn) connection = null
+    }
   },
 
-  playEmote: (kind) => {
-    if (get().emote) return
-    set({ emote: { kind, elapsed: 0, duration: EMOTE_DURATION[kind] } })
+  send: (cmd) => connection?.send(cmd),
+
+  receive: (msg) => {
+    switch (msg.type) {
+      case 'state':
+        set((s) => applyState(msg, s))
+        break
+      case 'objects':
+        set({ objects: msg.objects })
+        break
+      case 'error':
+        console.warn('server rejected command:', msg.message)
+        set({ lastError: msg.message })
+        break
+    }
   },
 
-  showExpression: (e, seconds = 4) => set({ expressionOverride: e, expressionTimer: seconds }),
-
-  tick: (dt, input) => {
+  interpolate: (dt) => {
     const s = get()
+    if (!s.server) return
+    const sb = s.server.body
+    // Extrapolate the last snapshot forward by its age, then glide toward it.
+    const age = Math.min((performance.now() - s.server.at) / 1000, 0.25)
+    const px = sb.x + Math.sin(sb.heading) * sb.speed * age
+    const pz = sb.z + Math.cos(sb.heading) * sb.speed * age
+    const k = 1 - Math.exp(-dt * 12)
+    let { x, z, heading } = s.body
+    if (Math.hypot(px - x, pz - z) > 3) {
+      x = px
+      z = pz
+      heading = sb.heading
+    } else {
+      x += (px - x) * k
+      z += (pz - z) * k
+      heading = wrapAngle(heading + wrapAngle(sb.heading - heading) * k)
+    }
 
-    // Clock
     let timeOfDay = s.timeOfDay + dt * s.timeScale
-    let day = s.day
-    if (timeOfDay >= 24) {
-      timeOfDay -= 24
-      day += 1
-    }
+    if (timeOfDay >= 24) timeOfDay -= 24
+    const emote = s.emote
+      ? { ...s.emote, elapsed: Math.min(s.emote.elapsed + dt, s.emote.duration) }
+      : null
 
-    // Weather
-    let { weather, hoursUntilWeatherChange } = s
-    if (s.autoWeather) {
-      hoursUntilWeatherChange -= dt * s.timeScale
-      if (hoursUntilWeatherChange <= 0) {
-        weather = nextWeather(weather, Math.random())
-        hoursUntilWeatherChange = 2 + Math.random() * 3
-      }
-    }
-    const overcast = approach(s.overcast, OVERCAST[weather], dt * 0.12)
-
-    // Movement: manual drive cancels any walk-to.
-    const manual = input.forward !== 0 || input.turn !== 0
-    const target = manual ? null : s.target
-    let interactWith = manual ? null : s.interactWith
-    const { body, arrived } = stepBody(s.body, { ...input, target }, dt)
-
-    let emote = s.emote
-    if (emote) {
-      const elapsed = emote.elapsed + dt
-      emote = elapsed >= emote.duration ? null : { ...emote, elapsed }
-    }
-
-    let { expressionOverride, expressionTimer, activity } = s
-    if (expressionOverride) {
-      expressionTimer -= dt
-      if (expressionTimer <= 0) expressionOverride = null
-    }
-
-    if (arrived && interactWith) {
-      const reaction = REACTIONS[interactWith.kind]
-      emote = { kind: reaction.emote, elapsed: 0, duration: EMOTE_DURATION[reaction.emote] }
-      expressionOverride = reaction.expression
-      expressionTimer = 4
-      activity = reaction.line
-      interactWith = null
-    } else if (manual) {
-      activity = 'Being driven by you'
-    } else if (arrived || (!target && body.action === 'idle' && activity === 'Being driven by you')) {
-      activity = 'Resting'
-    }
-
-    set({
-      timeOfDay,
-      day,
-      weather,
-      hoursUntilWeatherChange,
-      overcast,
-      body,
-      target: arrived ? null : target,
-      interactWith,
-      emote,
-      expressionOverride,
-      expressionTimer,
-      activity,
-    })
+    set({ body: { x, z, heading, speed: sb.speed, action: sb.action }, timeOfDay, emote })
   },
+
+  walkTo: (p) => get().send({ type: 'walk_to', x: p.x, z: p.z }),
+  visit: (obj) => get().send({ type: 'visit', id: obj.id }),
+  playEmote: (kind) => get().send({ type: 'emote', kind }),
+  showExpression: (expression, seconds = 4) =>
+    get().send({ type: 'expression', expression, seconds }),
+  setTimeScale: (scale) => {
+    set({ timeScale: scale })
+    get().send({ type: 'set_time_scale', scale })
+  },
+  setTimeOfDay: (hours) => {
+    set({ timeOfDay: hours })
+    get().send({ type: 'set_time_of_day', hours })
+  },
+  setWeather: (weather, instant = false) => get().send({ type: 'set_weather', weather, instant }),
+  setAutoWeather: (enabled) => get().send({ type: 'set_auto_weather', enabled }),
 }))

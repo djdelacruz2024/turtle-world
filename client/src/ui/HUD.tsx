@@ -21,6 +21,7 @@ export function HUD() {
   const autoWeather = useWorld((s) => s.autoWeather)
   const timeScale = useWorld((s) => s.timeScale)
   const activity = useWorld((s) => s.activity)
+  const status = useWorld((s) => s.status)
   const { setTimeScale, setTimeOfDay, setWeather, setAutoWeather, showExpression, playEmote } =
     useWorld.getState()
 
@@ -32,7 +33,10 @@ export function HUD() {
           {clock} <span title={weather}>{night && weather === 'clear' ? '🌙' : WEATHER_ICON[weather]}</span>
         </div>
         <div className="activity">{activity}</div>
-        <div className="brain">Brain: offline · arrives in M3</div>
+        <div className={`conn ${status}`}>
+          {status === 'online' ? '● World server connected' : status === 'connecting' ? '○ Connecting to world server…' : '○ World server offline · retrying'}
+        </div>
+        <div className="brain">Brain: not yet · arrives in M3</div>
       </div>
 
       <div className="panel controls">

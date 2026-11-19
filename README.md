@@ -13,8 +13,8 @@ goals, reflection, and tools, running on a budget, inside a world that persists.
 |---|---|---|
 | M0 | Monorepo, tooling, CI | ✅ |
 | M1 | 3D world + procedural turtle (animation, expressions, day/night, weather, camera) | ✅ |
-| M2 | Authoritative server simulation + SQLite persistence + WebSocket sync | next |
-| M3 | Agent brain: perceive → recall → decide → act → reflect, memory, journal, budget, evals | |
+| M2 | Authoritative server simulation + SQLite persistence + WebSocket sync | ✅ |
+| M3 | Agent brain: perceive → recall → decide → act → reflect, memory, journal, budget, evals | next |
 | M4 | Owner interaction: chat, journal, goals, activity feed | |
 | M5 | Autonomous world building | |
 | M6 | GitHub: reads his own repo, commits his dev journal | |
@@ -27,18 +27,23 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design.
 Requirements: Node 24+, Python 3.12+.
 
 ```bash
-# client
-cd client
-npm install
-npm run dev          # http://localhost:5173
-
-# server (only a health check so far — the simulation moves here in M2)
+# 1. the world server (the turtle lives here)
 cd server
 python -m venv .venv
 .venv/Scripts/activate   # or: source .venv/bin/activate
 pip install -e ".[dev]"
-uvicorn app.main:app --reload
+uvicorn app.main:app --port 8000
+
+# 2. the viewer
+cd client
+npm install
+npm run dev          # http://localhost:5173
 ```
+
+The server owns the world and keeps simulating with no browser open. The world is saved to
+`server/data/turtle.db` every 5 seconds and on shutdown. Stop the server and start it later,
+and he wakes up where he was. Time kept passing while he slept (one game hour per real minute).
+Delete that file to start a brand-new world.
 
 ### Controls
 
@@ -50,9 +55,11 @@ uvicorn app.main:app --reload
 ## Tests
 
 ```bash
-cd client && npm test          # simulation unit tests
-cd client && npm run smoke     # visual smoke test (needs `npm run dev` running; first: npx playwright install chromium)
-cd server && pytest
+cd server && pytest                 # simulation, persistence, WebSocket API, terrain parity
+cd client && npm test               # rendering math + parity with the server's terrain
+# browser tests (first time: npx playwright install chromium)
+cd client && npm run smoke          # needs server + `npm run dev` running; saves screenshots
+cd client && npm run e2e:restart    # needs `npm run dev`; hard-kills and restarts its own server
 ```
 
 ## Safety & cost

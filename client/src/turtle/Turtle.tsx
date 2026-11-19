@@ -13,7 +13,7 @@ import {
 import { FACES, type FaceParams } from '../sim/expressions'
 import { lerp, smoothstep } from '../sim/math'
 import { groundY } from '../sim/terrain'
-import { moodExpression, useWorld } from '../state/world'
+import { useWorld } from '../state/world'
 
 /*
  * A procedural cartoon turtle. Everything is built from primitives so there
@@ -227,7 +227,7 @@ export function Turtle() {
     root.current.scale.set(1 / Math.sqrt(squash), squash, 1 / Math.sqrt(squash))
 
     // --- Face: blend toward the current expression, then blink.
-    const expr = s.expressionOverride ?? moodExpression(s)
+    const expr = s.expression
     const target = FACES[expr]
     const k = 1 - Math.exp(-dt * 6)
     const f = a.face
