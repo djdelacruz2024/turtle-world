@@ -1,0 +1,100 @@
+import { formatClock, sunElevation } from '../sim/clock'
+import { EXPRESSIONS } from '../sim/expressions'
+import { WEATHERS } from '../sim/weather'
+import { REAL_TIME_SCALE, useWorld } from '../state/world'
+
+const SPEEDS: [string, number][] = [
+  ['⏸', 0],
+  ['1×', REAL_TIME_SCALE],
+  ['10×', REAL_TIME_SCALE * 10],
+  ['60×', REAL_TIME_SCALE * 60],
+]
+
+const WEATHER_ICON = { clear: '☀️', cloudy: '☁️', rain: '🌧️' } as const
+
+export function HUD() {
+  // Select coarse values so the HUD re-renders a few times per game minute, not every frame.
+  const clock = useWorld((s) => formatClock(s.day, s.timeOfDay))
+  const hour = useWorld((s) => Math.floor(s.timeOfDay * 4) / 4)
+  const weather = useWorld((s) => s.weather)
+  const night = useWorld((s) => sunElevation(s.timeOfDay) < -0.05)
+  const autoWeather = useWorld((s) => s.autoWeather)
+  const timeScale = useWorld((s) => s.timeScale)
+  const activity = useWorld((s) => s.activity)
+  const { setTimeScale, setTimeOfDay, setWeather, setAutoWeather, showExpression, playEmote } =
+    useWorld.getState()
+
+  return (
+    <>
+      <div className="panel status">
+        <div className="title">🐢 Turtle World</div>
+        <div className="clock">
+          {clock} <span title={weather}>{night && weather === 'clear' ? '🌙' : WEATHER_ICON[weather]}</span>
+        </div>
+        <div className="activity">{activity}</div>
+        <div className="brain">Brain: offline · arrives in M3</div>
+      </div>
+
+      <div className="panel controls">
+        <section>
+          <label>Time</label>
+          <div className="row">
+            {SPEEDS.map(([label, scale]) => (
+              <button
+                key={label}
+                className={Math.abs(timeScale - scale) < 1e-9 ? 'on' : ''}
+                onClick={() => setTimeScale(scale)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <input
+            type="range"
+            min={0}
+            max={23.75}
+            step={0.25}
+            value={hour}
+            onChange={(e) => setTimeOfDay(Number(e.target.value))}
+            aria-label="Time of day"
+          />
+        </section>
+        <section>
+          <label>Weather</label>
+          <div className="row">
+            <button className={autoWeather ? 'on' : ''} onClick={() => setAutoWeather(!autoWeather)}>
+              Auto
+            </button>
+            {WEATHERS.map((w) => (
+              <button
+                key={w}
+                className={!autoWeather && weather === w ? 'on' : ''}
+                onClick={() => setWeather(w)}
+                title={w}
+              >
+                {WEATHER_ICON[w]}
+              </button>
+            ))}
+          </div>
+        </section>
+        <section>
+          <label>Face</label>
+          <div className="row wrap">
+            {EXPRESSIONS.map((e) => (
+              <button key={e} onClick={() => showExpression(e)}>
+                {e}
+              </button>
+            ))}
+            <button onClick={() => playEmote('hop')}>hop!</button>
+          </div>
+        </section>
+      </div>
+
+      <div className="panel hint">
+        Click ground to walk · click things to interact · drag to orbit · scroll to zoom
+        <br />
+        WASD / arrows to drive · Shift to run · Space to hop
+      </div>
+    </>
+  )
+}

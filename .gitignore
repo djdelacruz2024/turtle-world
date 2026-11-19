@@ -1,0 +1,30 @@
+# secrets
+.env
+*.env
+!.env.example
+
+# turtle state (private: memories, owner conversations)
+data/
+*.db
+*.sqlite
+*.sqlite3
+
+# python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# node
+node_modules/
+dist/
+*.tsbuildinfo
+
+# editors / os
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+e2e/screenshots/
+*.egg-info/

@@ -1,0 +1,134 @@
+:root {
+  --panel-bg: rgba(255, 252, 242, 0.82);
+  --panel-text: #2d3a2e;
+  --muted: #6b7a6c;
+  --accent: #3f8f5a;
+  --border: rgba(45, 58, 46, 0.12);
+  font-family: 'Nunito', 'Segoe UI', system-ui, sans-serif;
+  color: var(--panel-text);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --panel-bg: rgba(24, 30, 28, 0.8);
+    --panel-text: #e8efe6;
+    --muted: #9aaa9b;
+    --accent: #7fd18f;
+    --border: rgba(232, 239, 230, 0.14);
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #c4e8ff;
+}
+
+canvas {
+  display: block;
+  touch-action: none;
+}
+
+.panel {
+  position: fixed;
+  background: var(--panel-bg);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 10px 14px;
+  font-size: 13px;
+  user-select: none;
+}
+
+.status {
+  top: 16px;
+  left: 16px;
+  min-width: 220px;
+}
+.title {
+  font-weight: 800;
+  font-size: 16px;
+}
+.clock {
+  font-variant-numeric: tabular-nums;
+  margin-top: 2px;
+}
+.activity {
+  margin-top: 6px;
+  font-style: italic;
+}
+.brain {
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.controls {
+  bottom: 16px;
+  left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 280px;
+}
+.controls label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+.row {
+  display: flex;
+  gap: 4px;
+  margin-top: 3px;
+}
+.row.wrap {
+  flex-wrap: wrap;
+}
+.controls input[type='range'] {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+button {
+  font: inherit;
+  font-size: 12px;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 3px 8px;
+  cursor: pointer;
+}
+button:hover {
+  border-color: var(--accent);
+}
+button.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.hint {
+  right: 16px;
+  bottom: 16px;
+  color: var(--muted);
+  font-size: 11px;
+  text-align: right;
+}
+
+@media (max-width: 640px) {
+  .hint {
+    display: none;
+  }
+  .status {
+    min-width: 0;
+  }
+}
