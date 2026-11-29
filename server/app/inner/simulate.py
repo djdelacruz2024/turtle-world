@@ -51,21 +51,15 @@ class LifeReport:
         return {k: v / total for k, v in sorted(awake.items(), key=lambda kv: -kv[1])}
 
 
-def live(days: int, seed: int, owner_visits_per_day: int = 0) -> LifeReport:
-    """Simulate `days` game days. Optionally, the owner says hello a few times a day."""
+def live(days: int, seed: int) -> LifeReport:
+    """Simulate `days` game days of his life, on his own."""
     rng = random.Random(seed)
     world = World(generate_starter_world(), rng=rng)
     world.time_scale = REAL_TIME_SCALE
     report = LifeReport(days, seed, world.inner.personality.to_dict())
 
     ticks_per_hour = int(1 / (DT * REAL_TIME_SCALE))
-    gap = 12 // max(1, owner_visits_per_day)
-    visit_hours = {9 + i * gap for i in range(owner_visits_per_day)}
-    for hour in range(days * 24):
-        # A visit: you open the world for an hour and say hello.
-        world.owner_watching = hour % 24 in visit_hours
-        if world.owner_watching:
-            world._owner_attention()
+    for _hour in range(days * 24):
         for _ in range(ticks_per_hour):
             world.tick(DT)
             if world.run and world.run.phase == "doing":

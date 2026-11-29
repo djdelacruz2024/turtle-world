@@ -88,13 +88,6 @@ def test_sleep_settles_feelings_faster() -> None:
     assert asleep.emotions.sadness < awake.emotions.sadness
 
 
-def test_loneliness_grows_without_company_and_your_presence_helps() -> None:
-    alone, watched = InnerLife(Personality()), InnerLife(Personality())
-    settle(alone, 30)
-    settle(watched, 30, watched=True)
-    assert alone.emotions.loneliness > watched.emotions.loneliness
-
-
 def test_storms_rattle_timid_turtles_more() -> None:
     timid, brave = InnerLife(Personality(bravery=0.1)), InnerLife(Personality(bravery=0.9))
     for life in (timid, brave):

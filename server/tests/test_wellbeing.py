@@ -16,10 +16,10 @@ SEEDS = [1, 2, 6, 8]  # a spread of personalities, including the least sociable 
 
 @pytest.fixture(scope="module", params=SEEDS)
 def life(request: pytest.FixtureRequest):
-    return live(DAYS, request.param, owner_visits_per_day=0)
+    return live(DAYS, request.param)
 
 
-def test_mood_stays_healthy_with_nobody_around(life) -> None:
+def test_mood_stays_healthy_on_his_own(life) -> None:
     assert life.mean_mood > 0.15
     assert min(life.daily_mood()) > -0.15  # bad days are allowed; bad weeks aren't
 
@@ -52,11 +52,3 @@ def test_sleeps_every_night(life) -> None:
 def test_develops_skills_and_favorite_places(life) -> None:
     assert any(level >= 2 for level in life.skills.values())
     assert life.favorites
-
-
-def test_your_visits_help() -> None:
-    alone = live(DAYS, 1, owner_visits_per_day=0)
-    visited = live(DAYS, 1, owner_visits_per_day=2)
-    assert visited.mean_mood > alone.mean_mood
-    lonely = visited.fraction(visited.hourly_loneliness, 0.5)
-    assert lonely < alone.fraction(alone.hourly_loneliness, 0.5)

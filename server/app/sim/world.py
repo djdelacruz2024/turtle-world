@@ -34,8 +34,6 @@ DRIVE_TIMEOUT = 0.5
 DRIVEN = "Being driven by you"
 # After you direct him somewhere, he lingers this long (real seconds) before deciding for himself.
 OWNER_HOLD_SECONDS = 8.0
-# You can only brighten his day so fast: attention counts at most once per this many seconds.
-ATTENTION_COOLDOWN = 20.0
 # If he can't reach where he was going in this long (real seconds), he gives up.
 GIVE_UP_SECONDS = 45.0
 # A surprise this close can pull him away from what he's doing.
@@ -113,10 +111,8 @@ class World:
 
         self.inner = inner or InnerLife.born(self.rng)
         self.autonomous = True
-        self.owner_watching = False  # set by the runtime when a browser is connected
         self.run: Run | None = None
         self.owner_hold = 0.0
-        self.attention_cooldown = 0.0
 
         self.expression_override: Expression | None = None
         self.expression_timer = 0.0
@@ -147,7 +143,6 @@ class World:
             place_key=cell_key(self.body.x, self.body.z),
             storm=self.overcast > 0.8,
             sheltered=doing in ("shelter", "sleep"),
-            watched=self.owner_watching,
         )
 
         if self.drive_remaining > 0:
@@ -160,7 +155,6 @@ class World:
         if manual:
             self.target = None
         self.owner_hold = max(0.0, self.owner_hold - dt)
-        self.attention_cooldown = max(0.0, self.attention_cooldown - dt)
 
         if (
             self.autonomous
@@ -455,18 +449,15 @@ class World:
 
     # ------------------------------------------------------------------ commands
 
-    def _owner_attention(self) -> None:
-        """You paid attention to him. That matters."""
+    def _interrupted(self) -> None:
+        """You moved him (a debug control). It doesn't touch his feelings: he isn't a pet,
+        and his happiness comes from his own world, not from you."""
         if self.inner.sleeping:
             self.inner.sleeping = False
             self.show_expression("surprised", 1.5)
-        if self.attention_cooldown <= 0:
-            self.inner.needs.add(social=0.06)
-            self.inner.emotions.add(joy=0.05)
-            self.attention_cooldown = ATTENTION_COOLDOWN
 
     def walk_to(self, x: float, z: float) -> None:
-        self._owner_attention()
+        self._interrupted()
         self._cancel_run()
         self.target = Vec2(x, z)
         self.activity = "Wandering"
@@ -478,7 +469,7 @@ class World:
         kind = act.OBJECT_ACTIVITY.get(obj.kind)
         if kind is None:
             return False
-        self._owner_attention()
+        self._interrupted()
         self._cancel_run()
         if kind == "see_surprise":
             plan = act.Candidate(
@@ -494,7 +485,7 @@ class World:
         self.drive = DriveInput(forward, turn, run)
         self.drive_remaining = DRIVE_TIMEOUT if self.drive.active else 0.0
         if self.drive.active:
-            self._owner_attention()
+            self._interrupted()
 
     def play_emote(self, kind: EmoteKind, force: bool = False) -> None:
         if self.emote and not force:

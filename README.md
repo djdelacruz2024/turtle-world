@@ -72,7 +72,7 @@ feels and *why* he's doing what he's doing.
   hobby rewarding after the novelty is gone.
 - **Favorite places** form where good things happened; he goes back there to rest and sleep.
 - **Surprises**: butterflies, fireflies at dusk, shooting stars, strange seeds by the pond.
-- **You matter**: having the world open and paying attention fills his need for company.
+- **He is not a pet.** Your presence and clicks never change his feelings. His happiness comes from his own world.
 
 Simulate weeks of his life in seconds:
 

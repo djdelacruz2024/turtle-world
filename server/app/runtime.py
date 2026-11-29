@@ -65,7 +65,6 @@ class Runtime:
             dt = min(now - last, 0.25)  # don't teleport after a stall
             last = now
             try:
-                self.world.owner_watching = bool(self.clients)
                 self.world.tick(dt)
                 self.store.append_events(self.world.drain_events())
                 if now - last_save >= self.save_every:

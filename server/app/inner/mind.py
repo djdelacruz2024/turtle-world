@@ -22,8 +22,6 @@ from .feelings import (
 from .places import Places
 
 TASTE_RANGE = (0.3, 2.0)
-# Social need restored per game hour while you have the world open.
-WATCHED_SOCIAL = 0.12
 TASTE_LEARNING_RATE = 0.12
 TASTE_RECALL = 0.02  # each experience pulls taste slightly back toward his nature
 
@@ -60,7 +58,6 @@ class InnerLife:
         place_key: str,
         storm: bool,
         sheltered: bool,
-        watched: bool = False,
     ) -> None:
         if hours <= 0:
             return
@@ -71,8 +68,6 @@ class InnerLife:
         else:
             n.add(energy=-NEED_DRAIN["energy"] * hours, novelty=-NEED_DRAIN["novelty"] * hours)
         n.add(social=-NEED_DRAIN["social"] * hours, comfort=-NEED_DRAIN["comfort"] * hours)
-        if watched and not self.sleeping:
-            n.add(social=WATCHED_SOCIAL * hours)  # he knows you're there
 
         # Favorite places comfort him just by being there; time spent somewhere makes it familiar.
         n.add(comfort=0.15 * min(1.0, self.places.attachment(place_key, now)) * hours)

@@ -1,7 +1,7 @@
 """Simulate the turtle's life and print a wellbeing report.
 
-python scripts/simulate.py                       # 14 days, seed 1, nobody visits
-python scripts/simulate.py --days 30 --seed 7 --visits 2
+python scripts/simulate.py                       # 14 days, seed 1
+python scripts/simulate.py --days 30 --seed 7
 """
 
 import argparse
@@ -29,11 +29,10 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--days", type=int, default=14)
     ap.add_argument("--seed", type=int, default=1)
-    ap.add_argument("--visits", type=int, default=0, help="owner hellos per day")
     a = ap.parse_args()
 
     t0 = time.perf_counter()
-    r = live(a.days, a.seed, a.visits)
+    r = live(a.days, a.seed)
     p = r.personality
     print(f"\nTurtle seed {a.seed}, {a.days} days, owner visits/day: {a.visits}")
     print(
