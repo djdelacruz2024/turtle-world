@@ -7,6 +7,8 @@ export type ObjectKind =
   | 'seed'
   | 'dresser'
   | 'easel'
+  | 'bench'
+  | 'shelter'
 
 /**
  * A thing that exists in the world, as the server sends it (server/app/sim/objects.py).

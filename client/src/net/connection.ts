@@ -66,6 +66,17 @@ export interface Outfit {
   neck: string | null
 }
 
+export interface RequestView {
+  id: string
+  wish: string
+  thing: string
+  text: string
+  status: 'open' | 'approved' | 'declined'
+  askedDay: number
+  decidedDay: number | null
+  reply: string | null
+}
+
 export interface StateMessage {
   type: 'state'
   day: number
@@ -85,6 +96,7 @@ export interface StateMessage {
   companions: CompanionView[]
   outfit: Outfit
   latestPainting: string | null
+  openRequest: RequestView | null
 }
 
 export type ServerMessage =

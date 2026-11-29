@@ -7,7 +7,9 @@ from typing import Any, Literal
 from .mathutil import TAU, mulberry32
 from .terrain import WORLD_RADIUS, is_near_pond
 
-ObjectKind = Literal["tree", "pine", "rock", "flower", "bush", "seed", "dresser", "easel"]
+ObjectKind = Literal[
+    "tree", "pine", "rock", "flower", "bush", "seed", "dresser", "easel", "bench", "shelter"
+]
 
 # How close the turtle stands to an object to interact with it.
 INTERACT_RADIUS: dict[str, float] = {
@@ -19,6 +21,8 @@ INTERACT_RADIUS: dict[str, float] = {
     "seed": 0.7,
     "dresser": 0.8,
     "easel": 0.9,
+    "bench": 0.7,
+    "shelter": 0.3,
 }
 
 _SPACING: dict[str, float] = {"tree": 3.2, "pine": 2.8, "rock": 1.6, "flower": 0.5, "bush": 1.6}

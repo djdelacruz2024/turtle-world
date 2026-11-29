@@ -1,15 +1,19 @@
 """Turtle World server: the authoritative home of the turtle's world (and, from M3, his mind)."""
 
+import csv
+import io
 import logging
 import os
+import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, Query, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import ValidationError
+from fastapi.responses import PlainTextResponse
+from pydantic import BaseModel, Field, ValidationError
 
 from .commands import apply, command_adapter
 from .runtime import Runtime
@@ -20,6 +24,11 @@ DEFAULT_DB = Path(__file__).resolve().parent.parent / "data" / "turtle.db"
 # Only the local UI may connect. Stops any random website you visit from driving your turtle
 # through your browser (cross-site WebSocket hijacking).
 ALLOWED_ORIGINS = {"http://localhost:5173", "http://127.0.0.1:5173"}
+
+
+class Decision(BaseModel):
+    approve: bool
+    message: str | None = Field(default=None, max_length=500)
 
 
 def create_app(db_path: str | Path | None = None, tick_hz: float = 10.0) -> FastAPI:
@@ -48,23 +57,85 @@ def create_app(db_path: str | Path | None = None, tick_hz: float = 10.0) -> Fast
     def runtime() -> Runtime:
         return app.state.runtime
 
+    def local_only(request: Request) -> None:
+        """Changes may only come from the local UI (blocks cross-site form posts)."""
+        origin = request.headers.get("origin")
+        if origin is not None and origin not in ALLOWED_ORIGINS:
+            raise HTTPException(403, "forbidden origin")
+
     @app.get("/api/health")
-    def health() -> dict[str, str]:
+    async def health() -> dict[str, str]:
         return {"status": "ok"}
 
     @app.get("/api/state")
-    def state() -> dict[str, Any]:
+    async def state() -> dict[str, Any]:
         w = runtime().world
         return {"state": w.snapshot(), "objectCount": len(w.objects)}
 
     @app.get("/api/events")
-    def events(limit: int = Query(50, ge=1, le=500)) -> list[dict[str, Any]]:
+    async def events(limit: int = Query(50, ge=1, le=500)) -> list[dict[str, Any]]:
         return runtime().store.recent_events(limit)
 
     @app.get("/api/paintings")
-    def paintings(limit: int = Query(60, ge=1, le=500)) -> list[dict[str, Any]]:
+    async def paintings(limit: int = Query(60, ge=1, le=500)) -> list[dict[str, Any]]:
         """His gallery, newest first."""
         return runtime().store.paintings(limit)
+
+    @app.get("/api/requests")
+    async def requests() -> list[dict[str, Any]]:
+        """What he's asked for, newest first, with your answers."""
+        return [r.to_wire() for r in reversed(runtime().world.requests)]
+
+    @app.post("/api/requests/{request_id}/decision")
+    async def decide(request_id: str, decision: Decision, request: Request) -> dict[str, Any]:
+        local_only(request)
+        rt = runtime()
+        if error := rt.world.decide_request(request_id, decision.approve, decision.message):
+            raise HTTPException(409 if "already" in error else 404, error)
+        rt.save()
+        return next(r.to_wire() for r in rt.world.requests if r.id == request_id)
+
+    @app.get("/api/milestones")
+    async def milestones() -> dict[str, Any]:
+        return runtime().world.milestones
+
+    @app.get("/api/export")
+    async def export() -> dict[str, Any]:
+        """Everything about his life, for research: one JSON document."""
+        rt = runtime()
+        rt.save()
+        w = rt.world
+        return {
+            "exported_at": time.time(),
+            "day": w.day,
+            "game_hours": w.game_hours,
+            "inner": w.inner.to_dict(w.game_hours),
+            "companions": [c.to_dict() for c in w.companions.values()],
+            "milestones": w.milestones,
+            "counts": dict(w.counts),
+            "wardrobe": w.wardrobe,
+            "requests": [r.to_wire() for r in w.requests],
+            "paintings": rt.store.paintings(limit=100000),
+            "mood_log": rt.store.mood_log(),
+            "events": rt.store.all_events(),
+        }
+
+    @app.get("/api/export/mood.csv", response_class=PlainTextResponse)
+    async def export_mood_csv() -> str:
+        """His feelings, one row per game hour: ready for a spreadsheet or pandas."""
+        rows = runtime().store.mood_log()
+        emotions = list(rows[0]["emotions"]) if rows else []
+        needs = list(rows[0]["needs"]) if rows else []
+        buf = io.StringIO()
+        out = csv.writer(buf)
+        out.writerow(["hour", "day", "time_of_day", "mood", "doing", "weather", *emotions, *needs])
+        for r in rows:
+            out.writerow(
+                [r["hour"], r["day"], r["time_of_day"], r["mood"], r["doing"] or "", r["weather"]]
+                + [r["emotions"][k] for k in emotions]
+                + [r["needs"][k] for k in needs]
+            )
+        return buf.getvalue()
 
     @app.websocket("/ws")
     async def ws(websocket: WebSocket) -> None:

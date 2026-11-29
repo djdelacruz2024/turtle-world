@@ -43,6 +43,12 @@ CREATE TABLE IF NOT EXISTS events (
     importance  INTEGER NOT NULL DEFAULT 1  -- 1-10: how strongly he felt it
 );
 CREATE INDEX IF NOT EXISTS events_kind ON events(kind);
+CREATE TABLE IF NOT EXISTS mood_log (
+    hour        INTEGER PRIMARY KEY,    -- game hours since he was born
+    day         INTEGER NOT NULL,
+    time_of_day REAL NOT NULL,
+    data        TEXT NOT NULL           -- JSON: mood, emotions, needs, what he was doing
+);
 CREATE TABLE IF NOT EXISTS paintings (
     id          TEXT PRIMARY KEY,
     seq         INTEGER NOT NULL,       -- order painted
@@ -175,6 +181,22 @@ class Store:
                     for p in paintings
                 ],
             )
+
+    def add_mood_samples(self, samples: list[dict[str, Any]]) -> None:
+        if not samples:
+            return
+        with self.conn:
+            self.conn.executemany(
+                "INSERT OR REPLACE INTO mood_log(hour, day, time_of_day, data) VALUES(?, ?, ?, ?)",
+                [(s["hour"], s["day"], s["time_of_day"], json.dumps(s)) for s in samples],
+            )
+
+    def mood_log(self) -> list[dict[str, Any]]:
+        rows = self.conn.execute("SELECT data FROM mood_log ORDER BY hour").fetchall()
+        return [json.loads(r["data"]) for r in rows]
+
+    def all_events(self) -> list[dict[str, Any]]:
+        return list(reversed(self.recent_events(limit=-1)))
 
     def paintings(self, limit: int = 60) -> list[dict[str, Any]]:
         rows = self.conn.execute(

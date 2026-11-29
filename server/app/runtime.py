@@ -47,6 +47,9 @@ class Runtime:
         if world.pending_paintings:
             self.store.add_paintings(world.pending_paintings)
             world.pending_paintings = []
+        if world.pending_mood_samples:
+            self.store.add_mood_samples(world.pending_mood_samples)
+            world.pending_mood_samples = []
 
     def save(self) -> None:
         self._persist(self.world)

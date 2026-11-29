@@ -7,11 +7,12 @@ The runtime (app/runtime.py) ticks it on a timer, persists it, and streams it to
 
 import math
 import random
+from collections import Counter
 from dataclasses import asdict, dataclass, field
 from typing import Any, Literal
 
 from ..inner import activities as act
-from ..inner import art, wardrobe
+from ..inner import art, wardrobe, wishes
 from ..inner.companions import SPECIES, Companion, spawn_companions, update_companion
 from ..inner.feelings import expression_for, mood_label
 from ..inner.mind import InnerLife
@@ -133,6 +134,13 @@ class World:
         self.painting_counter = 0
         self.latest_painting: str | None = None
         self.pending_paintings: list[art.Painting] = []
+        self.counts: Counter[str] = Counter()  # how often he's done each thing
+        self.unlocks: set[str] = set()  # things granted by requests
+        self.requests: list[wishes.Request] = []
+        self.request_counter = 0
+        # One snapshot of his feelings per game hour, for research.
+        self.last_sample_hour = -1
+        self.pending_mood_samples: list[dict[str, Any]] = []
         self.companions: dict[str, Companion] = spawn_companions(self.rng, self._trees())
         self.milestones: dict[str, dict[str, Any]] = {}  # first friend, first painting, ...
         self.surprises: list[Surprise] = []
@@ -160,6 +168,7 @@ class World:
                 trees=trees,
             )
 
+        self._hourly()
         doing = self.run.plan.kind if self.run and self.run.phase == "doing" else None
         self.inner.update(
             hours,
@@ -267,6 +276,60 @@ class World:
         else:
             self.target = plan.target
 
+    def _hourly(self) -> None:
+        hour = int(self.game_hours)
+        if hour <= self.last_sample_hour:
+            return
+        self.last_sample_hour = hour
+        inner = self.inner
+        self.pending_mood_samples.append(
+            {
+                "hour": hour,
+                "day": self.day,
+                "time_of_day": round(self.time_of_day, 2),
+                "mood": round(inner.mood, 3),
+                "emotions": inner.emotions.as_dict(),
+                "needs": inner.needs.as_dict(),
+                "doing": self.run.plan.kind if self.run else None,
+                "weather": self.weather,
+            }
+        )
+        req = wishes.maybe_ask(self)
+        if req:
+            self.requests.append(req)
+            self.log_event("asked", request=req.id, thing=req.thing, text=req.text, importance=6)
+            self.milestone("first request", request=req.id, thing=req.thing)
+
+    def open_request(self) -> wishes.Request | None:
+        return next((r for r in self.requests if r.status == "open"), None)
+
+    def decide_request(self, request_id: str, approve: bool, message: str | None) -> str | None:
+        """You answer him. Returns an error message, or None on success."""
+        req = next((r for r in self.requests if r.id == request_id), None)
+        if req is None:
+            return f"no such request: {request_id}"
+        if req.status != "open":
+            return f"{request_id} was already {req.status}"
+        req.status = "approved" if approve else "declined"
+        req.decided_day, req.decided_at = self.day, self.game_hours
+        req.reply = (message or "").strip() or None
+        if approve:
+            wishes.WISHES[req.wish].grant(self)
+            self.inner.emotions.add(joy=0.2, curiosity=0.15)  # the new thing is here
+            self.log_event("request_granted", request=req.id, thing=req.thing, importance=7)
+            self.milestone("first wish granted", request=req.id, thing=req.thing)
+        else:
+            self.inner.emotions.add(sadness=0.08)  # a small disappointment; he'll get over it
+            self.log_event("request_declined", request=req.id, thing=req.thing, importance=5)
+        if req.reply:
+            # Your note is a memory, not a mood boost. He isn't a pet.
+            self.log_event("owner_message", request=req.id, text=req.reply, importance=6)
+        return None
+
+    def add_object(self, oid: str, kind: str, x: float, z: float, rotation: float) -> None:
+        self.objects[oid] = WorldObject(oid, kind, x, z, rotation, 1.0, 0, created_by="owner")  # type: ignore[arg-type]
+        self.objects_version += 1
+
     def _trees(self) -> list[tuple[float, float, float]]:
         return [(o.x, o.z, o.scale) for o in self.objects.values() if o.kind in ("tree", "pine")]
 
@@ -357,6 +420,13 @@ class World:
             self.activity = f"Painting {art.SUBJECT_TITLE.get(run.subject, run.subject).lower()}"
 
         exp = act.experience(self, plan)
+        self.counts[plan.kind] += 1
+        if (
+            plan.object_id
+            and self.objects.get(plan.object_id, None)
+            and self.objects[plan.object_id].kind in ("bench", "shelter")
+        ):
+            self.inner.needs.add(comfort=0.12)  # a proper seat or roof is cozier than grass
         if plan.kind == "dress_up":
             outfit = wardrobe.choose_outfit(self)
             wardrobe.wear(self, outfit)
@@ -653,6 +723,7 @@ class World:
             "companions": [c.to_wire() for c in self.companions.values()],
             "outfit": self.outfit,
             "latestPainting": self.latest_painting,
+            "openRequest": (r.to_wire() if (r := self.open_request()) else None),
         }
 
     def objects_message(self) -> dict[str, Any]:
@@ -689,6 +760,11 @@ class World:
             "outfit": self.outfit,
             "painting_counter": self.painting_counter,
             "latest_painting": self.latest_painting,
+            "counts": dict(self.counts),
+            "unlocks": sorted(self.unlocks),
+            "requests": [asdict(r) for r in self.requests],
+            "request_counter": self.request_counter,
+            "last_sample_hour": self.last_sample_hour,
             "inner": self.inner.to_dict(self.game_hours),
         }
 
@@ -719,4 +795,9 @@ class World:
         w.outfit = data.get("outfit", w.outfit)
         w.painting_counter = data.get("painting_counter", 0)
         w.latest_painting = data.get("latest_painting")
+        w.counts = Counter(data.get("counts", {}))
+        w.unlocks = set(data.get("unlocks", []))
+        w.requests = [wishes.Request(**r) for r in data.get("requests", [])]
+        w.request_counter = data.get("request_counter", 0)
+        w.last_sample_hour = data.get("last_sample_hour", int(game_hours))
         return w

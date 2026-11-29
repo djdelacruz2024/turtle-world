@@ -15,6 +15,7 @@ goals, reflection, and tools, running on a budget, inside a world that persists.
 | M1 | 3D world + procedural turtle (animation, expressions, day/night, weather, camera) | ✅ |
 | M2 | Authoritative server simulation + SQLite persistence + WebSocket sync | ✅ |
 | M3a | Inner life: emotions, needs, mood, diminishing joy, tastes, skills, favorite places, surprises | ✅ |
+| Phase A | Companions and friendships, wardrobe, art easel and gallery, requests with your replies, milestones, research export | ✅ |
 | M3b | AI brain: the LLM decides, with memory, journal, reflection, budget, evals | next |
 | M4 | Owner interaction: chat, journal, goals, activity feed | |
 | M5 | Autonomous world building | |
@@ -73,6 +74,18 @@ feels and *why* he's doing what he's doing.
 - **Favorite places** form where good things happened; he goes back there to rest and sleep.
 - **Surprises**: butterflies, fireflies at dusk, shooting stars, strange seeds by the pond.
 - **He is not a pet.** Your presence and clicks never change his feelings. His happiness comes from his own world.
+- **Friends of his own**: a frog, two songbirds and a shy rabbit, each with its own habits. Trust grows from
+  quiet time together, slowly for shy ones, and that's how his need for company gets met.
+- **A wardrobe**: hats, glasses and a scarf, chosen by weather, mood and taste. He weaves his own flower
+  crown once he's a good gardener.
+- **An art easel**: he paints what's on his mind, in colors that match how he feels, in a naive storybook
+  style. Every painting is saved to his **gallery** with how he felt making it.
+- **Requests**: when something in his life makes him want something he can't make himself (new paints,
+  a bench, a rain shelter...), he asks, at most once every few days. You answer in the **Requests** inbox:
+  yes brings it into his world, no is a small disappointment. Your note becomes a memory; it never
+  changes his mood.
+- **His life**: milestones (first friend, first painting, first wish granted...) and research downloads:
+  everything as JSON (`/api/export`) and his feelings hour by hour as CSV (`/api/export/mood.csv`).
 
 Simulate weeks of his life in seconds:
 

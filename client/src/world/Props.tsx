@@ -4,7 +4,7 @@ import { useMemo } from 'react'
 import type { WorldObject } from '../sim/objects'
 import { heightAt } from '../sim/terrain'
 import { useWorld } from '../state/world'
-import { Dresser, Easel } from './Studio'
+import { Bench, Dresser, Easel, Shelter } from './Studio'
 import { isClick } from './Terrain'
 
 const LEAF_COLORS = ['#5cb85c', '#7ac74f', '#4fa66a', '#8fcf5a']
@@ -116,7 +116,16 @@ function Bush({ obj }: { obj: WorldObject }) {
 
 function Furniture({ obj }: { obj: WorldObject }) {
   const events = useInteract(obj)
-  return obj.kind === 'dresser' ? <Dresser obj={obj} events={events} /> : <Easel obj={obj} events={events} />
+  switch (obj.kind) {
+    case 'dresser':
+      return <Dresser obj={obj} events={events} />
+    case 'easel':
+      return <Easel obj={obj} events={events} />
+    case 'bench':
+      return <Bench obj={obj} events={events} />
+    default:
+      return <Shelter obj={obj} events={events} />
+  }
 }
 
 /** A mysterious seed washed up by the pond. It glows faintly so he (and you) can spot it. */
@@ -218,6 +227,8 @@ export function Props() {
           case 'dresser':
             return <Furniture key={o.id} obj={o} />
           case 'easel':
+          case 'bench':
+          case 'shelter':
             return <Furniture key={o.id} obj={o} />
           default:
             return null

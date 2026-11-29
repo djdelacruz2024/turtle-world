@@ -61,6 +61,23 @@ game time.
   personalities and fails the build if he spirals, stays sad, gets stuck on one activity, or stops
   sleeping.
 
+### Phase A: his own life
+
+- `companions.py`: the frog, songbirds and rabbit. Each has a habitat, schedule, shyness and a trust
+  value (the friendship). Time with a friend fills his need for company without habituating, and the
+  joy of it scales with trust. Trust never decays below half its peak.
+- `wardrobe.py`: items with a feel (sunny, cozy, rainy, festive...), outfit choice by fit + taste +
+  freshness; some items are craftable or requestable.
+- `art.py`: subject from what matters lately (trusted friends, loved places, recent wonders), palette
+  from his emotions, wobble from skill. Saved with his feelings (`paintings` table).
+- `wishes.py`: each wish has a trigger grounded in his real history and a grant that changes the world.
+  One open request at a time, 3-day cooldown, 10 days before re-asking for something declined. Owner
+  notes are logged as `owner_message` memories and deliberately have no effect on his feelings.
+- The `mood_log` table samples his emotions and needs once per game hour for research export.
+
+HTTP endpoints are `async` so they run on the event loop alongside the simulation; nothing reads the
+world or SQLite from another thread. State-changing endpoints reject foreign origins.
+
 Every experience is logged as an event with an **importance** (1-10) taken from how strongly he
 felt it. Vivid moments will be what his M3b memory retrieves first.
 

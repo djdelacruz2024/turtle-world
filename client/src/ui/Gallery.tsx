@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { drawPainting, type PaintingView } from '../art/paint'
 import { useWorld } from '../state/world'
+import { Modal } from './Modal'
 
 function Canvas({ p }: { p: PaintingView }) {
   const ref = useRef<HTMLCanvasElement>(null)
@@ -35,12 +36,7 @@ export function Gallery({ onClose }: { onClose: () => void }) {
   }, [latest])
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal panel" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-head">
-          <span className="feel-label">His gallery</span>
-          <button onClick={onClose}>Close</button>
-        </div>
+    <Modal title="His gallery" onClose={onClose}>
         {paintings === null && <div className="muted">Loading…</div>}
         {paintings?.length === 0 && (
           <div className="muted">No paintings yet. He'll paint when he feels like it.</div>
@@ -58,7 +54,6 @@ export function Gallery({ onClose }: { onClose: () => void }) {
             </figure>
           ))}
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }

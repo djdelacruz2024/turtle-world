@@ -29,6 +29,10 @@ class Familiarity:
     def bump(self, key: str, now: float, amount: float = 1.0) -> None:
         self._v[key] = (self.value(key, now) + amount, now)
 
+    def forget(self, key: str) -> None:
+        """Make something feel brand new again (e.g. new paints for an old hobby)."""
+        self._v.pop(key, None)
+
     def to_dict(self, now: float) -> dict[str, float]:
         """Snapshot as {key: value now}, dropping memories that have faded to nothing."""
         return {k: round(v, 4) for k in self._v if (v := self.value(k, now)) > 0.01}

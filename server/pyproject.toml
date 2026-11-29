@@ -20,6 +20,8 @@ select = ["E", "F", "I", "B", "UP"]
 [tool.ruff.lint.per-file-ignores]
 # The activity catalog is a table; one row per activity is clearer than wrapped lines.
 "app/inner/activities.py" = ["E501"]
+# His requests are whole sentences in his voice.
+"app/inner/wishes.py" = ["E501"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

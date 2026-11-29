@@ -88,6 +88,8 @@ OBJECT_ACTIVITY = {
     "seed": "see_surprise",
     "dresser": "dress_up",
     "easel": "paint",
+    "bench": "rest",
+    "shelter": "shelter",
 }
 
 
@@ -125,6 +127,8 @@ def candidates(world: World) -> list[Candidate]:
     for kind, objs in by_kind.items():
         activity = OBJECT_ACTIVITY.get(kind)
         if activity is None or activity == "see_surprise":
+            continue
+        if activity == "shelter" and not raining:
             continue
         objs_sorted = sorted(objs, key=lambda o: math.hypot(o.x - here.x, o.z - here.z))
         picks = {o.id: o for o in objs_sorted[:2]}

@@ -4,6 +4,8 @@ import { WEATHERS } from '../sim/weather'
 import { useState } from 'react'
 import { REAL_TIME_SCALE, useWorld } from '../state/world'
 import { Gallery } from './Gallery'
+import { Milestones } from './Milestones'
+import { Requests } from './Requests'
 
 const SPEEDS: [string, number][] = [
   ['⏸', 0],
@@ -24,7 +26,8 @@ export function HUD() {
   const timeScale = useWorld((s) => s.timeScale)
   const activity = useWorld((s) => s.activity)
   const status = useWorld((s) => s.status)
-  const [gallery, setGallery] = useState(false)
+  const [open, setOpen] = useState<'gallery' | 'requests' | 'life' | null>(null)
+  const asking = useWorld((s) => s.openRequest)
   const autonomous = useWorld((s) => s.inner?.autonomous ?? true)
   const { setTimeScale, setTimeOfDay, setWeather, setAutoWeather, setAutonomy, showExpression, playEmote } =
     useWorld.getState()
@@ -44,9 +47,15 @@ export function HUD() {
       </div>
 
       <div className="panel places">
-        <button onClick={() => setGallery(true)}>🖼 Gallery</button>
+        <button onClick={() => setOpen('gallery')}>🖼 Gallery</button>
+        <button className={asking ? 'asking' : ''} onClick={() => setOpen('requests')}>
+          📬 Requests{asking ? ' · 1 new' : ''}
+        </button>
+        <button onClick={() => setOpen('life')}>⭐ His life</button>
       </div>
-      {gallery && <Gallery onClose={() => setGallery(false)} />}
+      {open === 'gallery' && <Gallery onClose={() => setOpen(null)} />}
+      {open === 'requests' && <Requests onClose={() => setOpen(null)} />}
+      {open === 'life' && <Milestones onClose={() => setOpen(null)} />}
 
       <div className="panel controls">
         <section>

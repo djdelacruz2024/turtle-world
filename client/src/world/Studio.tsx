@@ -44,6 +44,49 @@ export function Dresser({ obj, events }: { obj: WorldObject; events: object }) {
   )
 }
 
+/** A wooden bench at his favorite spot (a request you granted). */
+export function Bench({ obj, events }: { obj: WorldObject; events: object }) {
+  return (
+    <group position={[obj.x, heightAt(obj.x, obj.z), obj.z]} rotation={[0, obj.rotation, 0]} {...events}>
+      {[-0.1, 0.0, 0.1].map((z) => (
+        <mesh key={z} position={[0, 0.32, z]} castShadow receiveShadow>
+          <boxGeometry args={[1.1, 0.04, 0.08]} />
+          <meshStandardMaterial color={WOOD} roughness={0.75} />
+        </mesh>
+      ))}
+      {[-0.45, 0.45].map((x) => (
+        <mesh key={x} position={[x, 0.15, 0]} castShadow>
+          <boxGeometry args={[0.06, 0.3, 0.3]} />
+          <meshStandardMaterial color={WOOD_DARK} roughness={0.8} />
+        </mesh>
+      ))}
+    </group>
+  )
+}
+
+/** A little roof on four posts, to keep the rain off (a request you granted). */
+export function Shelter({ obj, events }: { obj: WorldObject; events: object }) {
+  return (
+    <group position={[obj.x, heightAt(obj.x, obj.z), obj.z]} rotation={[0, obj.rotation, 0]} {...events}>
+      {[
+        [-0.6, -0.6],
+        [0.6, -0.6],
+        [-0.6, 0.6],
+        [0.6, 0.6],
+      ].map(([x, z]) => (
+        <mesh key={`${x}${z}`} position={[x, 0.55, z]} castShadow>
+          <cylinderGeometry args={[0.04, 0.05, 1.1, 8]} />
+          <meshStandardMaterial color={WOOD} roughness={0.8} />
+        </mesh>
+      ))}
+      <mesh position={[0, 1.25, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
+        <coneGeometry args={[1.15, 0.45, 4]} />
+        <meshStandardMaterial color="#c0504d" roughness={0.7} />
+      </mesh>
+    </group>
+  )
+}
+
 /** His easel, showing the latest thing he painted. */
 export function Easel({ obj, events }: { obj: WorldObject; events: object }) {
   const latest = useWorld((s) => s.latestPainting)

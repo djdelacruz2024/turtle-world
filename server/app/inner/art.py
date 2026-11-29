@@ -118,6 +118,10 @@ def choose_subject(world: World) -> str:
     return world.rng.choices(subjects, weights=[scored[s] for s in subjects], k=1)[0]
 
 
+# The new paints you can give him (a request).
+BRIGHT_PAINTS = ["#ff4fa3", "#22d3c5", "#ffe14d", "#9b5cff", "#ff8a1f"]
+
+
 def _palette(world: World, rng: random.Random) -> tuple[list[str], str]:
     """Colors from his strongest feelings. Returns (palette, dominant feeling)."""
     e = world.inner.emotions.as_dict()
@@ -127,6 +131,8 @@ def _palette(world: World, rng: random.Random) -> tuple[list[str], str]:
     for k in ranked[:3]:
         n = max(1, round(3 * e.get(k, 0) / (e.get(ranked[0], 0) or 1)))
         colors += rng.sample(FEELING_COLORS[k], min(n, 3))
+    if "bright_paints" in world.unlocks:
+        colors += rng.sample(BRIGHT_PAINTS, 2)
     return colors or FEELING_COLORS["calm"], dominant
 
 
