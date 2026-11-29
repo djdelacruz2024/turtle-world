@@ -15,7 +15,7 @@ from typing import Any
 from .sim.objects import WorldObject
 from .sim.world import World, WorldEvent
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS meta (
@@ -38,7 +38,8 @@ CREATE TABLE IF NOT EXISTS events (
     day         INTEGER NOT NULL,       -- game day
     time_of_day REAL NOT NULL,          -- game hour
     kind        TEXT NOT NULL,
-    data        TEXT NOT NULL           -- JSON
+    data        TEXT NOT NULL,          -- JSON
+    importance  INTEGER NOT NULL DEFAULT 1  -- 1-10: how strongly he felt it
 );
 CREATE INDEX IF NOT EXISTS events_kind ON events(kind);
 """
@@ -55,9 +56,16 @@ class Store:
         self.conn.row_factory = sqlite3.Row
         self.conn.execute("PRAGMA journal_mode=WAL")
         self.conn.executescript(_SCHEMA)
+        self._migrate()
         self._set_meta("schema_version", SCHEMA_VERSION)
         self.conn.commit()
         self._saved_objects_version: int | None = None
+
+    def _migrate(self) -> None:
+        """Bring databases from older versions up to date without losing anything."""
+        cols = {r["name"] for r in self.conn.execute("PRAGMA table_info(events)")}
+        if "importance" not in cols:  # v1 -> v2
+            self.conn.execute("ALTER TABLE events ADD COLUMN importance INTEGER NOT NULL DEFAULT 1")
 
     def close(self) -> None:
         self.conn.close()
@@ -121,8 +129,12 @@ class Store:
         now = at if at is not None else time.time()
         with self.conn:
             self.conn.executemany(
-                "INSERT INTO events(at, day, time_of_day, kind, data) VALUES(?, ?, ?, ?, ?)",
-                [(now, e.day, e.time_of_day, e.kind, json.dumps(e.data)) for e in events],
+                "INSERT INTO events(at, day, time_of_day, kind, data, importance) "
+                "VALUES(?, ?, ?, ?, ?, ?)",
+                [
+                    (now, e.day, e.time_of_day, e.kind, json.dumps(e.data), e.importance)
+                    for e in events
+                ],
             )
 
     def recent_events(self, limit: int = 50) -> list[dict[str, Any]]:
@@ -137,6 +149,7 @@ class Store:
                 "timeOfDay": r["time_of_day"],
                 "kind": r["kind"],
                 "data": json.loads(r["data"]),
+                "importance": r["importance"],
             }
             for r in rows
         ]

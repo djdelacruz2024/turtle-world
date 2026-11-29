@@ -126,6 +126,104 @@ button.on {
   color: #fff;
 }
 
+.feelings {
+  top: 16px;
+  right: 16px;
+  width: 240px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.feel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.feel-label {
+  font-weight: 800;
+  font-size: 14px;
+}
+.mood {
+  position: relative;
+  width: 70px;
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #d9a0a0, var(--border) 50%, #9fd3a8);
+}
+.mood-dot {
+  position: absolute;
+  top: -3px;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  border-radius: 50%;
+  border: 2px solid var(--panel-bg);
+  transition: left 0.6s ease;
+}
+.mood-dot.good {
+  background: #3f8f5a;
+}
+.mood-dot.bad {
+  background: #c45a5a;
+}
+.doing {
+  font-style: italic;
+}
+.why {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.rows.needs {
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+.row-item {
+  display: grid;
+  grid-template-columns: 78px 1fr;
+  align-items: center;
+  font-size: 11px;
+}
+.bar {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--border);
+  overflow: hidden;
+}
+.bar .fill {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  transition: width 0.6s ease;
+}
+.fill.good {
+  background: #5fb37a;
+}
+.fill.bad {
+  background: #d98a6a;
+}
+.fill.need {
+  background: #7aa7d9;
+}
+.skills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.chip {
+  font-size: 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 1px 7px;
+}
+
 .hint {
   right: 16px;
   bottom: 16px;
@@ -137,6 +235,12 @@ button.on {
 @media (max-width: 640px) {
   .hint {
     display: none;
+  }
+  .feelings {
+    top: auto;
+    bottom: 16px;
+    right: 16px;
+    width: 180px;
   }
   .status {
     min-width: 0;

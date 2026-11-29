@@ -57,6 +57,8 @@ try {
   await page.waitForFunction(() => window.__world?.getState().status === 'online', null, { timeout: 15000 })
   await page.waitForFunction(() => window.__world.getState().objects.length > 0)
 
+  // Hold still on his own so "did he resume the walk" is a clean check.
+  await page.evaluate(() => window.__world.getState().setAutonomy(false))
   await page.evaluate(() => window.__world.getState().walkTo({ x: -6, z: 5 }))
   await page.waitForTimeout(7000) // longer than the 5s save interval
   const before = await state()

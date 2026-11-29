@@ -10,7 +10,7 @@ import {
   SphereGeometry,
   Vector3,
 } from 'three'
-import { FACES, type FaceParams } from '../sim/expressions'
+import { FACES, type FaceParams, type Pose } from '../sim/expressions'
 import { lerp, smoothstep } from '../sim/math'
 import { groundY } from '../sim/terrain'
 import { useWorld } from '../state/world'
@@ -118,6 +118,8 @@ export function Turtle() {
   const cheeks = useRef<(Mesh | null)[]>([])
   const smile = useRef<Mesh>(null)
   const oMouth = useRef<Mesh>(null)
+  const zzz = useRef<Group>(null)
+  const glints = useRef<(Mesh | null)[]>([])
 
   const scutes = useMemo(buildScutes, [])
   const geo = useMemo(
@@ -138,6 +140,8 @@ export function Turtle() {
     lookYaw: 0,
     lookTarget: 0,
     lookTimer: 2,
+    // How far into each pose he is, 0..1, so poses ease in and out.
+    pose: { look_up: 0, sit: 0, sleep: 0, swim: 0 } as Record<Pose, number>,
   })
 
   useLayoutEffect(() => {
@@ -165,24 +169,51 @@ export function Turtle() {
     root.current.position.set(b.x, groundY(b.x, b.z), b.z)
     root.current.rotation.set(-pitch, b.heading, 0, 'YXZ')
 
-    // --- Gait: diagonal leg pairs, body bob, shell sway.
+    // --- Poses ease in and out.
+    const pk = 1 - Math.exp(-dt * 3)
+    for (const p of Object.keys(a.pose) as Pose[]) a.pose[p] = lerp(a.pose[p], s.pose === p ? 1 : 0, pk)
+    const { sleep, sit, swim } = a.pose
+    const lookUp = a.pose.look_up
+    const settled = Math.max(sleep, sit * 0.7) // how low he's tucked down
+
+    // --- Gait: diagonal leg pairs, body bob, shell sway. Paddling when swimming.
     const speed = Math.abs(b.speed)
     const moving = smoothstep(0.02, 0.4, speed)
     const running = smoothstep(1.8, 2.8, speed)
-    a.phase += dt * speed * 6
+    a.phase += dt * (speed * 6 + swim * 3)
     const swing = Math.sin(a.phase)
+    const stride = Math.max(moving, swim * 0.6)
     legs.current.forEach((leg, i) => {
       if (!leg) return
       const sign = LEGS[i].pair === 0 ? 1 : -1
-      leg.rotation.x = sign * swing * lerp(0.55, 0.8, running) * moving
+      leg.rotation.x = sign * swing * lerp(0.55, 0.8, running) * stride
+      // Tucked: legs splay out flat beside the shell.
+      leg.rotation.z = Math.sign(LEGS[i].x) * (0.15 + 0.9 * settled)
       leg.position.y = HIP_Y + Math.max(0, sign * Math.cos(a.phase)) * 0.07 * moving
     })
-    const breathe = Math.sin(t * 2.2) * 0.012
-    body.current.position.y = Math.abs(swing) * lerp(0.025, 0.06, running) * moving
+    const breathRate = lerp(2.2, 1.1, sleep)
+    const breathe = Math.sin(t * breathRate) * lerp(0.012, 0.022, sleep)
+    body.current.position.y =
+      Math.abs(swing) * lerp(0.025, 0.06, running) * moving - 0.13 * settled + Math.sin(t * 1.6) * 0.015 * swim
     body.current.rotation.z = swing * 0.05 * moving
-    body.current.rotation.x = running * 0.12 // lean into a run
+    body.current.rotation.x = running * 0.12 - lookUp * 0.08 // lean into a run, lean back to look up
     shell.current.scale.set(1 + breathe, 1 + breathe * 1.5, 1 + breathe)
-    if (tail.current) tail.current.rotation.y = Math.sin(a.phase * 2) * 0.5 * moving
+    if (tail.current) tail.current.rotation.y = Math.sin(a.phase * 2) * 0.5 * stride
+
+    // --- Floating Z's while he sleeps.
+    if (zzz.current) {
+      zzz.current.visible = sleep > 0.5
+      zzz.current.children.forEach((z, i) => {
+        const p = (t * 0.35 + i / 3) % 1
+        z.position.set(0.25 + p * 0.25, 0.75 + p * 0.7, 0.55)
+        z.scale.setScalar(0.5 + p * 0.6)
+        z.rotation.z = Math.sin(t + i) * 0.2
+        const opacity = Math.sin(p * Math.PI) * 0.9
+        z.traverse((o) => {
+          if ((o as Mesh).isMesh) ((o as Mesh).material as MeshStandardMaterial).opacity = opacity
+        })
+      })
+    }
 
     // --- Head: bob while walking, look around while idle.
     a.lookTimer -= dt
@@ -191,8 +222,10 @@ export function Turtle() {
       a.lookTimer = 1.5 + Math.random() * 3
     }
     a.lookYaw = lerp(a.lookYaw, a.lookTarget, 1 - Math.exp(-dt * 3))
-    let headPitch = Math.sin(a.phase * 2) * 0.06 * moving
-    let headYaw = a.lookYaw
+    const awake = 1 - sleep
+    let headPitch =
+      Math.sin(a.phase * 2) * 0.06 * moving + a.face.droop - lookUp * (0.65 + Math.sin(t * 0.4) * 0.05)
+    let headYaw = a.lookYaw * awake * (1 - lookUp * 0.6) + lookUp * Math.sin(t * 0.25) * 0.35
     let headForward = 0
     let hop = 0
     let squash = 1
@@ -244,12 +277,20 @@ export function Turtle() {
 
     head.current.rotation.set(headPitch, headYaw, f.tilt)
     head.current.position.z = 0.5 + headForward
-    lids.current.forEach((lid) => lid && (lid.rotation.x = lidAngle(f.lid * (1 - closing))))
+    const lidOpen = f.lid * (1 - closing)
+    lids.current.forEach((lid) => lid && (lid.rotation.x = lidAngle(lidOpen)))
+    // Closed eyes can't catch the light.
+    glints.current.forEach((g) => g && (g.visible = lidOpen > 0.3))
     pupils.current.forEach((p) => p && p.scale.setScalar(f.pupil))
     // Eyes glance the way the head is turning, which reads as intention.
     gazes.current.forEach((g) => g && (g.rotation.y = headYaw * 0.4))
     cheeks.current.forEach((c) => c && ((c.material as MeshStandardMaterial).opacity = f.blush * 0.6))
-    if (smile.current) smile.current.scale.set(1, Math.max(0.05, f.smile) * (1 - f.oMouth), 1)
+    if (smile.current) {
+      // Negative smile flips the arc into a frown, nudged down so it sits where the smile was.
+      const curve = Math.sign(f.smile || 1) * Math.max(0.05, Math.abs(f.smile)) * (1 - f.oMouth)
+      smile.current.scale.set(1, curve, 1)
+      smile.current.position.y = -0.072 - Math.max(0, -f.smile) * 0.05
+    }
     if (oMouth.current) oMouth.current.scale.setScalar(Math.max(0.001, f.oMouth))
   })
 
@@ -312,8 +353,20 @@ export function Turtle() {
                   </group>
                 </group>
                 {/* Catchlights reflect the light, so they stay put while the eye looks around. */}
-                <mesh geometry={geo.sphere} material={GLINT} position={[0.028, 0.034, 0.104]} scale={0.022} />
-                <mesh geometry={geo.sphere} material={GLINT} position={[-0.024, -0.026, 0.104]} scale={0.01} />
+                <mesh
+                  ref={(m) => void (glints.current[i * 2] = m)}
+                  geometry={geo.sphere}
+                  material={GLINT}
+                  position={[0.028, 0.034, 0.104]}
+                  scale={0.022}
+                />
+                <mesh
+                  ref={(m) => void (glints.current[i * 2 + 1] = m)}
+                  geometry={geo.sphere}
+                  material={GLINT}
+                  position={[-0.024, -0.026, 0.104]}
+                  scale={0.01}
+                />
                 <mesh
                   ref={(m) => void (lids.current[i] = m)}
                   geometry={geo.lid}
@@ -363,11 +416,47 @@ export function Turtle() {
           </group>
         ))}
 
+        {/* Z's while sleeping */}
+        <group ref={zzz} visible={false}>
+          {[0, 1, 2].map((i) => (
+            <group key={i}>
+              <Zee />
+            </group>
+          ))}
+        </group>
+
         {/* Tail */}
         <mesh ref={tail} position={[0, 0.3, -0.56]} rotation={[-Math.PI / 2 - 0.3, 0, 0]} material={SKIN}>
           <coneGeometry args={[0.06, 0.18, 12]} />
         </mesh>
       </group>
+    </group>
+  )
+}
+
+const Z_MAT = new MeshStandardMaterial({
+  color: '#ffffff',
+  emissive: '#cfd8ff',
+  emissiveIntensity: 0.6,
+  transparent: true,
+  opacity: 0,
+  depthWrite: false,
+})
+
+/** A little "Z" from three bars. Shares one material per Z so each can fade on its own. */
+function Zee() {
+  const mat = useMemo(() => Z_MAT.clone(), [])
+  return (
+    <group scale={0.12}>
+      <mesh material={mat} position={[0, 0.5, 0]}>
+        <boxGeometry args={[1, 0.18, 0.12]} />
+      </mesh>
+      <mesh material={mat} rotation={[0, 0, Math.atan2(1, 1) * 1.05]}>
+        <boxGeometry args={[1.35, 0.18, 0.12]} />
+      </mesh>
+      <mesh material={mat} position={[0, -0.5, 0]}>
+        <boxGeometry args={[1, 0.18, 0.12]} />
+      </mesh>
     </group>
   )
 }

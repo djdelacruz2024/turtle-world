@@ -1,4 +1,4 @@
-export type ObjectKind = 'tree' | 'pine' | 'rock' | 'flower' | 'bush'
+export type ObjectKind = 'tree' | 'pine' | 'rock' | 'flower' | 'bush' | 'seed'
 
 /**
  * A thing that exists in the world, as the server sends it (server/app/sim/objects.py).

@@ -109,26 +109,27 @@ def test_clock_rolls_over_and_logs_new_day(world: World) -> None:
     assert any(e.kind == "new_day" for e in world.drain_events())
 
 
-def test_visit_flower_triggers_reaction(world: World) -> None:
+def test_visit_flower_is_an_experience(world: World) -> None:
     flower = next(o for o in world.objects.values() if o.kind == "flower")
     assert world.visit(flower.id)
     tick(world, 30)
     events = world.drain_events()
-    interacted = [e for e in events if e.kind == "interacted"]
-    assert interacted and interacted[0].data["object_id"] == flower.id
-    assert world.target is None
+    visited = [e for e in events if e.kind == "experienced"]
+    assert visited and visited[0].data["object_id"] == flower.id
+    assert visited[0].data["reason"] == "you asked"
 
 
-def test_reaction_shows_on_face(world: World) -> None:
+def test_smelling_a_flower_brings_joy(world: World) -> None:
     flower = next(o for o in world.objects.values() if o.kind == "flower")
     world.visit(flower.id)
+    joy_before = world.inner.emotions.joy
     for _ in range(600):
         world.tick(0.05)
         if world.emote:
             break
     assert world.emote is not None and world.emote.kind == "sniff"
-    assert world.expression() == "happy"
     assert world.activity == "Smelling a flower"
+    assert world.inner.emotions.joy > joy_before
 
 
 def test_visit_unknown_object_fails(world: World) -> None:
@@ -137,6 +138,7 @@ def test_visit_unknown_object_fails(world: World) -> None:
 
 
 def test_drive_overrides_target_and_times_out(world: World) -> None:
+    world.set_autonomy(False)  # otherwise he'd wander off on his own once you let go
     world.walk_to(10, 10)
     world.set_drive(1, 0, False)
     world.tick(0.1)
@@ -176,8 +178,12 @@ def test_paused_world_does_not_advance_while_away(world: World) -> None:
     assert world.day == 1 and world.time_of_day == 8.0
 
 
-def test_activity_returns_to_resting_after_reaction(world: World) -> None:
+def test_he_moves_on_after_a_visit(world: World) -> None:
     flower = next(o for o in world.objects.values() if o.kind == "flower")
     world.visit(flower.id)
     tick(world, 40)
-    assert world.activity == "Resting"
+    # Your request is done; whatever he's doing now, he chose himself.
+    assert world.run is None or not world.run.by_owner
+    assert any(
+        e.kind == "experienced" and e.data["reason"] != "you asked" for e in world.drain_events()
+    )

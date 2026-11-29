@@ -1,4 +1,5 @@
-"""The authoritative world: clock, weather, the turtle's body, and the objects around him.
+"""The authoritative world: clock, weather, the turtle's body and inner life, and the objects
+around him.
 
 Everything here is plain, synchronous, and deterministic given an RNG, so it is easy to test.
 The runtime (app/runtime.py) ticks it on a timer, persists it, and streams it to browsers.
@@ -9,12 +10,19 @@ import random
 from dataclasses import asdict, dataclass, field
 from typing import Any, Literal
 
+from ..inner import activities as act
+from ..inner.feelings import expression_for, mood_label
+from ..inner.mind import InnerLife
+from ..inner.places import cell_center, cell_key
+from ..inner.surprises import Surprise, spawn
 from .mathutil import approach
 from .motion import MoveIntent, TurtleBody, Vec2, step_body
 from .objects import INTERACT_RADIUS, WorldObject
 from .weather import OVERCAST, Weather, is_night, next_weather
 
-Expression = Literal["content", "happy", "curious", "sleepy", "surprised"]
+Expression = Literal[
+    "content", "happy", "curious", "sleepy", "surprised", "sad", "proud", "bored", "frustrated"
+]
 EmoteKind = Literal["hop", "sniff", "lookUp", "nod"]
 
 EMOTE_DURATION: dict[str, float] = {"hop": 0.7, "sniff": 2.0, "lookUp": 2.2, "nod": 1.4}
@@ -24,15 +32,14 @@ REAL_TIME_SCALE = 1 / 60
 # Manual driving stops if the browser stops refreshing the input (e.g. tab closed mid-drive).
 DRIVE_TIMEOUT = 0.5
 DRIVEN = "Being driven by you"
-
-_REACTIONS: dict[str, tuple[EmoteKind, Expression, str]] = {
-    "flower": ("sniff", "happy", "Smelling a flower"),
-    "tree": ("lookUp", "curious", "Looking up at a tree"),
-    "pine": ("lookUp", "curious", "Admiring a pine"),
-    "rock": ("nod", "curious", "Inspecting a rock"),
-    "bush": ("hop", "happy", "Bouncing by a bush"),
-}
-_REACTION_LINES = {line for _, _, line in _REACTIONS.values()}
+# After you direct him somewhere, he lingers this long (real seconds) before deciding for himself.
+OWNER_HOLD_SECONDS = 8.0
+# You can only brighten his day so fast: attention counts at most once per this many seconds.
+ATTENTION_COOLDOWN = 20.0
+# If he can't reach where he was going in this long (real seconds), he gives up.
+GIVE_UP_SECONDS = 45.0
+# A surprise this close can pull him away from what he's doing.
+NOTICE_DISTANCE = 14.0
 
 
 @dataclass(slots=True)
@@ -55,21 +62,44 @@ class DriveInput:
 
 @dataclass(slots=True)
 class WorldEvent:
-    """Something notable that happened. Stored in SQLite; becomes the turtle's memory stream."""
+    """Something notable that happened. Stored in SQLite; becomes the turtle's memory stream.
+
+    `importance` (1-10) comes from how strongly he felt it. Vivid moments are what he'll
+    remember when the memory system arrives in M3b.
+    """
 
     kind: str
     day: int
     time_of_day: float
     data: dict[str, Any] = field(default_factory=dict)
+    importance: int = 1
+
+
+@dataclass(slots=True)
+class Run:
+    """An activity in progress."""
+
+    plan: act.Candidate
+    phase: Literal["going", "doing"] = "going"
+    going_seconds: float = 0.0
+    started_at: float = 0.0  # game hours when "doing" began
+    dwell: float = 0.0  # game hours to spend doing it
+    by_owner: bool = False
 
 
 class World:
-    def __init__(self, objects: list[WorldObject], rng: random.Random | None = None) -> None:
+    def __init__(
+        self,
+        objects: list[WorldObject],
+        rng: random.Random | None = None,
+        inner: InnerLife | None = None,
+    ) -> None:
         self.rng = rng or random.Random()
 
         self.day = 1
         self.time_of_day = 8.0
         self.time_scale = REAL_TIME_SCALE
+        self.game_hours = 0.0  # total game time lived; never wraps
 
         self.weather: Weather = "clear"
         self.auto_weather = True
@@ -78,8 +108,15 @@ class World:
 
         self.body = TurtleBody(heading=0.6)
         self.target: Vec2 | None = None
-        self.interact_with: str | None = None
         self.activity = "Waking up in the meadow"
+        self.pose: str | None = None
+
+        self.inner = inner or InnerLife.born(self.rng)
+        self.autonomous = True
+        self.owner_watching = False  # set by the runtime when a browser is connected
+        self.run: Run | None = None
+        self.owner_hold = 0.0
+        self.attention_cooldown = 0.0
 
         self.expression_override: Expression | None = None
         self.expression_timer = 0.0
@@ -90,50 +127,82 @@ class World:
 
         self.objects: dict[str, WorldObject] = {o.id: o for o in objects}
         self.objects_version = 1
+        self.surprises: list[Surprise] = []
+        self.surprise_counter = 0
         self.pending_events: list[WorldEvent] = []
 
     # ------------------------------------------------------------------ simulation
 
     def tick(self, dt: float) -> None:
-        self._advance_clock(dt * self.time_scale)
+        hours = dt * self.time_scale
+        self.game_hours += hours
+        self._advance_clock(hours)
         self._advance_weather(dt)
+        self._update_surprises(hours)
+
+        doing = self.run.plan.kind if self.run and self.run.phase == "doing" else None
+        self.inner.update(
+            hours,
+            now=self.game_hours,
+            place_key=cell_key(self.body.x, self.body.z),
+            storm=self.overcast > 0.8,
+            sheltered=doing in ("shelter", "sleep"),
+            watched=self.owner_watching,
+        )
 
         if self.drive_remaining > 0:
             self.drive_remaining -= dt
             if self.drive_remaining <= 0:
                 self.drive = DriveInput()
         manual = self.drive.active
+        if manual and self.run:
+            self._cancel_run()
         if manual:
             self.target = None
-            self.interact_with = None
+        self.owner_hold = max(0.0, self.owner_hold - dt)
+        self.attention_cooldown = max(0.0, self.attention_cooldown - dt)
+
+        if (
+            self.autonomous
+            and not manual
+            and self.run is None
+            and self.target is None
+            and self.owner_hold <= 0
+            and self.emote is None
+        ):
+            self._decide()
 
         intent = MoveIntent(self.drive.forward, self.drive.turn, self.drive.run, self.target)
         self.body, arrived = step_body(self.body, intent, dt)
+
+        if self.run:
+            self._advance_run(dt, arrived)
+        elif arrived:
+            self.target = None
+            self.activity = "Resting"
+            self.owner_hold = OWNER_HOLD_SECONDS
+            self.log_event("arrived", x=round(self.body.x, 2), z=round(self.body.z, 2))
+        elif manual:
+            self.activity = DRIVEN
+        elif self.activity == DRIVEN and self.body.action == "idle":
+            self.activity = "Resting"
+            self.owner_hold = OWNER_HOLD_SECONDS
 
         if self.emote:
             self.emote.elapsed += dt
             if self.emote.elapsed >= self.emote.duration:
                 self.emote = None
-                if self.activity in _REACTION_LINES and self.target is None:
-                    self.activity = "Resting"
         if self.expression_override:
             self.expression_timer -= dt
             if self.expression_timer <= 0:
                 self.expression_override = None
-
-        if arrived:
-            self._on_arrival()
-        elif manual:
-            self.activity = DRIVEN
-        elif self.activity == DRIVEN and self.body.action == "idle":
-            self.activity = "Resting"
 
     def _advance_clock(self, hours: float) -> None:
         self.time_of_day += hours
         while self.time_of_day >= 24:
             self.time_of_day -= 24
             self.day += 1
-            self.log_event("new_day")
+            self.log_event("new_day", mood=round(self.inner.mood, 2))
 
     def _advance_weather(self, dt: float) -> None:
         if self.auto_weather:
@@ -144,65 +213,288 @@ class World:
                     self.log_event("weather_changed", before=self.weather, after=new)
                 self.weather = new
                 self.hours_until_weather_change = 2 + self.rng.random() * 3
+        before = self.overcast
         self.overcast = approach(self.overcast, OVERCAST[self.weather], dt * 0.12)
+        # A storm rolling in sends him looking for shelter.
+        if (
+            before <= 0.8 < self.overcast
+            and self.run
+            and self.run.plan.kind
+            not in (
+                "shelter",
+                "sleep",
+                "rain_dance",
+            )
+        ):
+            self._cancel_run()
 
-    def _on_arrival(self) -> None:
-        self.target = None
-        obj = self.objects.get(self.interact_with) if self.interact_with else None
-        self.interact_with = None
-        if obj is None:
-            self.activity = "Resting"
-            self.log_event("arrived", x=round(self.body.x, 2), z=round(self.body.z, 2))
+    # ------------------------------------------------------------------ inner life
+
+    def _decide(self) -> None:
+        plan = act.choose(self)
+        if plan is not None:
+            self._start_run(plan)
+
+    def _start_run(self, plan: act.Candidate, by_owner: bool = False) -> None:
+        self.run = Run(plan, by_owner=by_owner)
+        self.inner.sleeping = False
+        d = act.CATALOG[plan.kind]
+        self.activity = self._line(plan, d)
+        if (
+            plan.target is None
+            or math.hypot(plan.target.x - self.body.x, plan.target.z - self.body.z) < 0.5
+        ):
+            self.target = None
+            self._begin_doing()
+        else:
+            self.target = plan.target
+
+    def _line(self, plan: act.Candidate, d: act.ActivityDef) -> str:
+        if plan.kind == "see_surprise" and plan.surprise_id:
+            s = self._surprise(plan.surprise_id)
+            if s:
+                return act.SURPRISE_LINES.get(s.kind, d.line)
+        return d.line
+
+    def _advance_run(self, dt: float, arrived: bool) -> None:
+        run = self.run
+        assert run is not None
+        if run.phase == "going":
+            run.going_seconds += dt
+            if arrived:
+                self.target = None
+                self._begin_doing()
+            elif run.going_seconds > GIVE_UP_SECONDS:
+                self.inner.emotions.add(frustration=0.25)
+                self.log_event("gave_up", activity=run.plan.kind, importance=3)
+                self._cancel_run()
             return
-        emote, expression, line = _REACTIONS[obj.kind]
-        self.play_emote(emote, force=True)
-        self.show_expression(expression, 4.0)
-        self.activity = line
-        self.log_event("interacted", object_id=obj.id, kind=obj.kind)
 
-    def log_event(self, kind: str, /, **data: Any) -> None:
-        self.pending_events.append(WorldEvent(kind, self.day, round(self.time_of_day, 3), data))
+        spent = self.game_hours - run.started_at
+        if run.plan.kind == "sleep":
+            rested = self.inner.needs.energy >= 0.95 and not is_night(self.time_of_day)
+            if rested or (spent > 3 and 9 <= self.time_of_day < 12):
+                self._finish_run(spent)
+        elif spent >= run.dwell:
+            self._finish_run(spent)
+
+    def _begin_doing(self) -> None:
+        run = self.run
+        assert run is not None
+        plan = run.plan
+        d = act.CATALOG[plan.kind]
+        if (
+            plan.kind == "see_surprise"
+            and plan.surprise_id
+            and not self._surprise(plan.surprise_id)
+        ):
+            self._cancel_run()  # it flew away before he got there
+            return
+        if plan.object_id and plan.object_id in self.objects:
+            obj = self.objects[plan.object_id]
+            self.body.heading = math.atan2(obj.x - self.body.x, obj.z - self.body.z)
+        run.phase = "doing"
+        run.started_at = self.game_hours
+        # He lingers over things that still feel fresh and moves on sooner from the familiar.
+        freshness = self.inner.novelty(plan.kind, plan.key, self.game_hours)
+        run.dwell = self.rng.uniform(*d.dwell) * (
+            1.0 if plan.kind == "sleep" else 0.35 + 0.65 * freshness
+        )
+        self.pose = d.pose
+        if d.emote:
+            self.play_emote(d.emote, force=True)  # type: ignore[arg-type]
+        if plan.kind == "sleep":
+            self.inner.sleeping = True
+            self.log_event("fell_asleep", importance=1)
+            return
+
+        exp = act.experience(self, plan)
+        data: dict[str, Any] = {
+            "activity": plan.kind,
+            "target": plan.key,
+            "joy": round(exp.joy, 3),
+            "expected": round(exp.expected, 3),
+            "reason": "you asked" if run.by_owner else plan.reason,
+        }
+        if plan.object_id:
+            data["object_id"] = plan.object_id
+        if plan.surprise_id:
+            s = self._surprise(plan.surprise_id)
+            if s:
+                s.seen = True
+                data["surprise"] = s.kind
+                extra = {"butterfly": {"curiosity": 0.2}, "fireflies": {"calm": 0.2}}
+                self.inner.emotions.add(**extra.get(s.kind, {"curiosity": 0.35}))
+                if s.kind == "seed":
+                    self.log_event("found_seed", object_id=s.id, importance=6)
+        self.log_event("experienced", importance=exp.importance, **data)
+
+    def _finish_run(self, spent: float) -> None:
+        run = self.run
+        assert run is not None
+        if run.plan.kind == "sleep":
+            self.inner.sleeping = False
+            self.log_event("woke", energy=round(self.inner.needs.energy, 2), importance=1)
+        level = act.finish(self, run.plan, spent)
+        if level:
+            hobby = act.HOBBY_FOR[run.plan.kind]
+            self.log_event("skill_up", hobby=hobby, level=level, importance=7)
+        self.run = None
+        self.pose = None
+        self.activity = "Deciding what to do"
+
+    def _cancel_run(self) -> None:
+        if self.run and self.run.plan.kind == "sleep":
+            self.inner.sleeping = False
+        self.run = None
+        self.target = None
+        self.pose = None
+
+    def approach_point(self, obj: WorldObject) -> Vec2:
+        """Stop just short of the object, on the side he's coming from."""
+        dx, dz = self.body.x - obj.x, self.body.z - obj.z
+        d = math.hypot(dx, dz) or 1.0
+        r = INTERACT_RADIUS[obj.kind] * obj.scale
+        return Vec2(obj.x + dx / d * r, obj.z + dz / d * r)
+
+    # ------------------------------------------------------------------ surprises
+
+    def _surprise(self, sid: str) -> Surprise | None:
+        return next((s for s in self.surprises if s.id == sid), None)
+
+    def _update_surprises(self, hours: float) -> None:
+        self.surprises = [s for s in self.surprises if s.expires > self.game_hours]
+        flowers = [(o.x, o.z) for o in self.objects.values() if o.kind == "flower"]
+        new = spawn(
+            rng=self.rng,
+            hours=hours,
+            now=self.game_hours,
+            time_of_day=self.time_of_day,
+            overcast=self.overcast,
+            boredom=self.inner.emotions.boredom,
+            active=self.surprises,
+            flower_spots=flowers,
+            turtle=(self.body.x, self.body.z),
+            next_id=self.surprise_counter,
+            seeds_on_ground=sum(o.kind == "seed" for o in self.objects.values()),
+        )
+        for s in new:
+            self.surprise_counter += 1
+            self.surprises.append(s)
+            if s.kind == "seed":
+                self.objects[s.id] = WorldObject(
+                    s.id, "seed", s.x, s.z, self.rng.uniform(0, math.tau), 1.0, 0
+                )
+                self.objects_version += 1
+            if s.kind == "shooting_star":
+                self._maybe_notice_star(s)
+            elif (
+                self.run
+                and self.run.plan.kind not in ("sleep", "see_surprise")
+                and not self.run.by_owner
+                and math.hypot(s.x - self.body.x, s.z - self.body.z) < NOTICE_DISTANCE
+            ):
+                self._cancel_run()  # something caught his eye
+
+    def _maybe_notice_star(self, s: Surprise) -> None:
+        if self.inner.sleeping:
+            return
+        chance = 1.0 if self.pose == "look_up" else 0.35
+        if self.rng.random() >= chance:
+            return
+        s.seen = True
+        nov = self.inner.familiarity.novelty("shooting_star", self.game_hours)
+        self.inner.familiarity.bump("shooting_star", self.game_hours)
+        self.inner.emotions.add(joy=0.5 * nov, curiosity=0.2)
+        self.log_event("saw_shooting_star", importance=8)
+
+    # ------------------------------------------------------------------ events
+
+    def log_event(self, kind: str, /, importance: int = 1, **data: Any) -> None:
+        self.pending_events.append(
+            WorldEvent(kind, self.day, round(self.time_of_day, 3), data, importance)
+        )
 
     def drain_events(self) -> list[WorldEvent]:
         events, self.pending_events = self.pending_events, []
         return events
 
     def catch_up(self, seconds_away: float) -> None:
-        """The server was off. Time kept passing in the world; he was asleep."""
+        """The server was off. Time kept passing in the world; he slept through it."""
         if seconds_away <= 0:
             return
         game_hours = seconds_away * REAL_TIME_SCALE if self.time_scale > 0 else 0.0
         self._advance_clock(game_hours)
+        self.inner.sleeping = True
+        remaining = game_hours
+        while remaining > 0:
+            step = min(remaining, 0.5)
+            self.game_hours += step
+            self.inner.update(
+                step,
+                now=self.game_hours,
+                place_key=cell_key(self.body.x, self.body.z),
+                storm=False,
+                sheltered=True,
+            )
+            remaining -= step
+        self.inner.sleeping = False
+        self.run = None
+        self.pose = None
         self.drive = DriveInput()
         self.emote = None
         self.body.speed = 0.0
         self.body.action = "idle"
         self.activity = "Just woke up"
-        self.log_event("woke_up", seconds_away=round(seconds_away), game_hours=round(game_hours, 2))
+        self.log_event(
+            "woke_up",
+            seconds_away=round(seconds_away),
+            game_hours=round(game_hours, 2),
+            importance=3 if game_hours > 24 else 1,
+        )
 
     # ------------------------------------------------------------------ commands
 
+    def _owner_attention(self) -> None:
+        """You paid attention to him. That matters."""
+        if self.inner.sleeping:
+            self.inner.sleeping = False
+            self.show_expression("surprised", 1.5)
+        if self.attention_cooldown <= 0:
+            self.inner.needs.add(social=0.06)
+            self.inner.emotions.add(joy=0.05)
+            self.attention_cooldown = ATTENTION_COOLDOWN
+
     def walk_to(self, x: float, z: float) -> None:
+        self._owner_attention()
+        self._cancel_run()
         self.target = Vec2(x, z)
-        self.interact_with = None
         self.activity = "Wandering"
 
     def visit(self, object_id: str) -> bool:
         obj = self.objects.get(object_id)
         if obj is None:
             return False
-        # Stop just short of the object, on the side he's coming from.
-        dx, dz = self.body.x - obj.x, self.body.z - obj.z
-        d = math.hypot(dx, dz) or 1.0
-        r = INTERACT_RADIUS[obj.kind] * obj.scale
-        self.target = Vec2(obj.x + dx / d * r, obj.z + dz / d * r)
-        self.interact_with = obj.id
-        self.activity = f"Heading to a {obj.kind}"
+        kind = act.OBJECT_ACTIVITY.get(obj.kind)
+        if kind is None:
+            return False
+        self._owner_attention()
+        self._cancel_run()
+        if kind == "see_surprise":
+            plan = act.Candidate(
+                kind, f"surprise:{obj.kind}", self.approach_point(obj), surprise_id=obj.id
+            )
+        else:
+            plan = act.Candidate(kind, obj.id, self.approach_point(obj), object_id=obj.id)
+        act.score(self, plan)
+        self._start_run(plan, by_owner=True)
         return True
 
     def set_drive(self, forward: float, turn: float, run: bool) -> None:
         self.drive = DriveInput(forward, turn, run)
         self.drive_remaining = DRIVE_TIMEOUT if self.drive.active else 0.0
+        if self.drive.active:
+            self._owner_attention()
 
     def play_emote(self, kind: EmoteKind, force: bool = False) -> None:
         if self.emote and not force:
@@ -219,12 +511,48 @@ class World:
         if instant:
             self.overcast = OVERCAST[weather]
 
+    def set_autonomy(self, enabled: bool) -> None:
+        self.autonomous = enabled
+        if not enabled and self.run and not self.run.by_owner:
+            self._cancel_run()
+
     # ------------------------------------------------------------------ views
 
-    def expression(self) -> Expression:
+    def expression(self) -> str:
         if self.expression_override:
             return self.expression_override
+        if self.inner.sleeping:
+            return "sleeping"
+        felt = expression_for(self.inner.emotions)
+        if felt:
+            return felt
         return "sleepy" if is_night(self.time_of_day) and self.body.action == "idle" else "content"
+
+    def inner_view(self) -> dict[str, Any]:
+        inner, now = self.inner, self.game_hours
+        run = self.run
+        return {
+            "emotions": inner.emotions.as_dict(),
+            "needs": inner.needs.as_dict(),
+            "mood": round(inner.mood, 3),
+            "moodLabel": mood_label(inner.mood, inner.emotions),
+            "doing": (
+                {
+                    "kind": run.plan.kind,
+                    "phase": run.phase,
+                    "reason": "you asked" if run.by_owner else run.plan.reason,
+                }
+                if run
+                else None
+            ),
+            "skills": {h: lvl for h in inner.skills if (lvl := inner.skill_level(h)) > 0},
+            "favorites": [
+                {"x": x, "z": z, "attachment": round(a, 2)}
+                for key, a in inner.places.favorites(now)
+                for x, z in [cell_center(key)]
+            ],
+            "autonomous": self.autonomous,
+        }
 
     def snapshot(self) -> dict[str, Any]:
         """What the browser needs to render this instant."""
@@ -240,7 +568,10 @@ class World:
             "target": asdict(self.target) if self.target else None,
             "emote": asdict(self.emote) if self.emote else None,
             "expression": self.expression(),
+            "pose": self.pose,
             "activity": self.activity,
+            "inner": self.inner_view(),
+            "surprises": [s.to_wire() for s in self.surprises],
         }
 
     def objects_message(self) -> dict[str, Any]:
@@ -253,35 +584,45 @@ class World:
     # ------------------------------------------------------------------ persistence
 
     def to_dict(self) -> dict[str, Any]:
-        """Persistent state (objects are stored separately in their own table)."""
+        """Persistent state (objects are stored separately in their own table).
+
+        An in-progress activity isn't saved; he simply decides again after a restart.
+        """
         return {
             "day": self.day,
             "time_of_day": self.time_of_day,
             "time_scale": self.time_scale,
+            "game_hours": self.game_hours,
             "weather": self.weather,
             "auto_weather": self.auto_weather,
             "overcast": self.overcast,
             "hours_until_weather_change": self.hours_until_weather_change,
             "body": asdict(self.body),
-            "target": asdict(self.target) if self.target else None,
-            "interact_with": self.interact_with,
+            "target": asdict(self.target) if self.target and not self.run else None,
             "activity": self.activity,
+            "autonomous": self.autonomous,
+            "surprise_counter": self.surprise_counter,
+            "inner": self.inner.to_dict(self.game_hours),
         }
 
     @classmethod
     def from_dict(
         cls, data: dict[str, Any], objects: list[WorldObject], rng: random.Random | None = None
     ) -> "World":
-        w = cls(objects, rng)
+        game_hours = data.get("game_hours", 0.0)
+        inner = InnerLife.from_dict(data["inner"], game_hours) if "inner" in data else None
+        w = cls(objects, rng, inner)  # a pre-M3a world gets a newly born personality
         w.day = data["day"]
         w.time_of_day = data["time_of_day"]
         w.time_scale = data["time_scale"]
+        w.game_hours = game_hours
         w.weather = data["weather"]
         w.auto_weather = data["auto_weather"]
         w.overcast = data["overcast"]
         w.hours_until_weather_change = data["hours_until_weather_change"]
         w.body = TurtleBody(**data["body"])
         w.target = Vec2(**data["target"]) if data.get("target") else None
-        w.interact_with = data.get("interact_with")
         w.activity = data.get("activity", w.activity)
+        w.autonomous = data.get("autonomous", True)
+        w.surprise_counter = data.get("surprise_counter", 0)
         return w

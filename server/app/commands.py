@@ -66,6 +66,11 @@ class SetAutoWeather(_Cmd):
     enabled: bool
 
 
+class SetAutonomy(_Cmd):
+    type: Literal["set_autonomy"]
+    enabled: bool
+
+
 Command = Annotated[
     WalkTo
     | Visit
@@ -75,7 +80,8 @@ Command = Annotated[
     | SetTimeScale
     | SetTimeOfDay
     | SetWeather
-    | SetAutoWeather,
+    | SetAutoWeather
+    | SetAutonomy,
     Field(discriminator="type"),
 ]
 
@@ -104,4 +110,6 @@ def apply(world: World, cmd: Command) -> str | None:
             world.set_weather(w, instant=i)
         case SetAutoWeather(enabled=e):
             world.auto_weather = e
+        case SetAutonomy(enabled=e):
+            world.set_autonomy(e)
     return None

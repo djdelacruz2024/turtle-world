@@ -14,7 +14,8 @@ goals, reflection, and tools, running on a budget, inside a world that persists.
 | M0 | Monorepo, tooling, CI | ✅ |
 | M1 | 3D world + procedural turtle (animation, expressions, day/night, weather, camera) | ✅ |
 | M2 | Authoritative server simulation + SQLite persistence + WebSocket sync | ✅ |
-| M3 | Agent brain: perceive → recall → decide → act → reflect, memory, journal, budget, evals | next |
+| M3a | Inner life: emotions, needs, mood, diminishing joy, tastes, skills, favorite places, surprises | ✅ |
+| M3b | AI brain: the LLM decides, with memory, journal, reflection, budget, evals | next |
 | M4 | Owner interaction: chat, journal, goals, activity feed | |
 | M5 | Autonomous world building | |
 | M6 | GitHub: reads his own repo, commits his dev journal | |
@@ -52,10 +53,37 @@ Delete that file to start a brand-new world.
 - WASD / arrow keys to drive him yourself, Shift to run, Space to hop.
 - The panel lets you change time speed, scrub the time of day, set weather, and try expressions.
 
+## His inner life (M3a)
+
+He feels, needs, learns what he likes, and decides what to do on his own. No AI calls yet.
+That part is rules and math, so it's free and testable. The panel on the right shows how he
+feels and *why* he's doing what he's doing.
+
+- **Emotions** (joy, sadness, curiosity, boredom, loneliness, pride, frustration, calm, nervousness)
+  spike on events and fade back to a baseline set by his personality. **Mood** is the slow average.
+- **Needs** (energy, company, novelty, comfort) drain over time and push his emotions.
+- **The same thing gets old.** Repeating an activity wears its novelty down; time apart restores
+  it. He also spends less time on things that no longer feel fresh. Familiar things still
+  *comfort* him, even when they stop being exciting.
+- **Boredom is not sadness.** It makes him restless and exploratory. Sadness comes from real
+  causes: disappointment, failure, missing you.
+- **He learns tastes**: better than expected makes him like it more, and worse makes him like it less.
+- **Hobbies level up** (stargazing, swimming, gardening, exploring, cloud watching). Skill keeps a
+  hobby rewarding after the novelty is gone.
+- **Favorite places** form where good things happened; he goes back there to rest and sleep.
+- **Surprises**: butterflies, fireflies at dusk, shooting stars, strange seeds by the pond.
+- **You matter**: having the world open and paying attention fills his need for company.
+
+Simulate weeks of his life in seconds:
+
+```bash
+cd server && python scripts/simulate.py --days 21 --seed 3 --visits 1
+```
+
 ## Tests
 
 ```bash
-cd server && pytest                 # simulation, persistence, WebSocket API, terrain parity
+cd server && pytest                 # simulation, inner life, weeks-long wellbeing, persistence, API, parity
 cd client && npm test               # rendering math + parity with the server's terrain
 # browser tests (first time: npx playwright install chromium)
 cd client && npm run smoke          # needs server + `npm run dev` running; saves screenshots

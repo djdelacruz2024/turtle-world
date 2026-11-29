@@ -22,7 +22,8 @@ export function HUD() {
   const timeScale = useWorld((s) => s.timeScale)
   const activity = useWorld((s) => s.activity)
   const status = useWorld((s) => s.status)
-  const { setTimeScale, setTimeOfDay, setWeather, setAutoWeather, showExpression, playEmote } =
+  const autonomous = useWorld((s) => s.inner?.autonomous ?? true)
+  const { setTimeScale, setTimeOfDay, setWeather, setAutoWeather, setAutonomy, showExpression, playEmote } =
     useWorld.getState()
 
   return (
@@ -36,10 +37,21 @@ export function HUD() {
         <div className={`conn ${status}`}>
           {status === 'online' ? '● World server connected' : status === 'connecting' ? '○ Connecting to world server…' : '○ World server offline · retrying'}
         </div>
-        <div className="brain">Brain: not yet · arrives in M3</div>
+        <div className="brain">Mind: instincts (rule-based) · AI brain arrives in M3b</div>
       </div>
 
       <div className="panel controls">
+        <section>
+          <label>Lives on his own</label>
+          <div className="row">
+            <button className={autonomous ? 'on' : ''} onClick={() => setAutonomy(true)}>
+              On
+            </button>
+            <button className={!autonomous ? 'on' : ''} onClick={() => setAutonomy(false)}>
+              Off
+            </button>
+          </div>
+        </section>
         <section>
           <label>Time</label>
           <div className="row">

@@ -4,10 +4,12 @@ import {
   type Command,
   type ConnectionStatus,
   defaultServerUrl,
+  type InnerView,
   type ServerMessage,
   type StateMessage,
+  type SurpriseView,
 } from '../net/connection'
-import type { EmoteKind, Expression } from '../sim/expressions'
+import type { EmoteKind, Expression, Pose } from '../sim/expressions'
 import { wrapAngle } from '../sim/math'
 import type { TurtleBody, Vec2 } from '../sim/motion'
 import type { WorldObject } from '../sim/objects'
@@ -48,7 +50,10 @@ interface WorldState {
   target: Vec2 | null
   emote: Emote | null
   expression: Expression
+  pose: Pose | null
   activity: string
+  inner: InnerView | null
+  surprises: SurpriseView[]
 
   objects: WorldObject[]
 
@@ -66,6 +71,7 @@ interface WorldState {
   setTimeOfDay: (hours: number) => void
   setWeather: (w: Weather, instant?: boolean) => void
   setAutoWeather: (on: boolean) => void
+  setAutonomy: (on: boolean) => void
 }
 
 let connection: Connection | null = null
@@ -85,7 +91,10 @@ function applyState(msg: StateMessage, prev: WorldState): Partial<WorldState> {
     target: msg.target,
     emote: msg.emote,
     expression: msg.expression,
+    pose: msg.pose,
     activity: msg.activity,
+    inner: msg.inner,
+    surprises: msg.surprises,
   }
 }
 
@@ -105,7 +114,10 @@ export const useWorld = create<WorldState>((set, get) => ({
   target: null,
   emote: null,
   expression: 'content',
+  pose: null,
   activity: 'Connecting…',
+  inner: null,
+  surprises: [],
 
   objects: [],
 
@@ -185,4 +197,5 @@ export const useWorld = create<WorldState>((set, get) => ({
   },
   setWeather: (weather, instant = false) => get().send({ type: 'set_weather', weather, instant }),
   setAutoWeather: (enabled) => get().send({ type: 'set_auto_weather', enabled }),
+  setAutonomy: (enabled) => get().send({ type: 'set_autonomy', enabled }),
 }))

@@ -1,4 +1,4 @@
-import type { EmoteKind, Expression } from '../sim/expressions'
+import type { EmoteKind, Expression, Pose } from '../sim/expressions'
 import type { TurtleBody, Vec2 } from '../sim/motion'
 import type { WorldObject } from '../sim/objects'
 import type { Weather } from '../sim/weather'
@@ -14,6 +14,40 @@ export type Command =
   | { type: 'set_time_of_day'; hours: number }
   | { type: 'set_weather'; weather: Weather; instant?: boolean }
   | { type: 'set_auto_weather'; enabled: boolean }
+  | { type: 'set_autonomy'; enabled: boolean }
+
+export type EmotionName =
+  | 'joy'
+  | 'sadness'
+  | 'curiosity'
+  | 'boredom'
+  | 'loneliness'
+  | 'pride'
+  | 'frustration'
+  | 'calm'
+  | 'nervousness'
+
+export type NeedName = 'energy' | 'social' | 'novelty' | 'comfort'
+
+/** His inner life as the server reports it (server/app/sim/world.py inner_view). */
+export interface InnerView {
+  emotions: Record<EmotionName, number>
+  needs: Record<NeedName, number>
+  mood: number
+  moodLabel: string
+  doing: { kind: string; phase: 'going' | 'doing'; reason: string } | null
+  skills: Record<string, number>
+  favorites: { x: number; z: number; attachment: number }[]
+  autonomous: boolean
+}
+
+export interface SurpriseView {
+  id: string
+  kind: 'butterfly' | 'fireflies' | 'shooting_star' | 'seed'
+  x: number
+  z: number
+  seen: boolean
+}
 
 export interface StateMessage {
   type: 'state'
@@ -27,7 +61,10 @@ export interface StateMessage {
   target: Vec2 | null
   emote: { kind: EmoteKind; elapsed: number; duration: number } | null
   expression: Expression
+  pose: Pose | null
   activity: string
+  inner: InnerView
+  surprises: SurpriseView[]
 }
 
 export type ServerMessage =

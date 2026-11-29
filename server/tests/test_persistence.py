@@ -65,5 +65,8 @@ def test_events_are_logged(tmp_path: Path) -> None:
     for _ in range(300):
         rt.world.tick(0.1)
     store.append_events(rt.world.drain_events())
-    kinds = [e["kind"] for e in store.recent_events()]
-    assert "interacted" in kinds
+    events = store.recent_events()
+    visits = [e for e in events if e["kind"] == "experienced" and e["data"].get("object_id")]
+    assert visits[-1]["data"]["object_id"] == flower.id  # oldest first visit was the one you asked
+    assert visits[-1]["data"]["reason"] == "you asked"
+    assert all(1 <= e["importance"] <= 10 for e in events)

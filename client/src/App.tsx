@@ -1,10 +1,12 @@
 import { Canvas } from '@react-three/fiber'
 import { Suspense } from 'react'
 import { Turtle } from './turtle/Turtle'
+import { Feelings } from './ui/Feelings'
 import { HUD } from './ui/HUD'
 import { Atmosphere, Clouds, Rain } from './world/Atmosphere'
 import { FollowCamera } from './world/FollowCamera'
 import { Simulation } from './world/Simulation'
+import { Surprises } from './world/Surprises'
 import { Pond, Terrain } from './world/Terrain'
 import { Props } from './world/Props'
 
@@ -25,11 +27,13 @@ export default function App() {
           <Terrain />
           <Pond />
           <Props />
+          <Surprises />
           <Turtle />
           <FollowCamera />
         </Suspense>
       </Canvas>
       <HUD />
+      <Feelings />
     </>
   )
 }

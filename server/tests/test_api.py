@@ -67,6 +67,7 @@ def test_world_survives_server_restart(tmp_path: Path) -> None:
     db = tmp_path / "t.db"
     with TestClient(create_app(db)) as client:
         with client.websocket_connect("/ws", headers=ORIGIN) as ws:
+            ws.send_json({"type": "set_autonomy", "enabled": False})
             ws.send_json({"type": "set_time_of_day", "hours": 15.5})
             ws.send_json({"type": "set_time_scale", "scale": 0})
             ws.send_json({"type": "walk_to", "x": -3, "z": 2})

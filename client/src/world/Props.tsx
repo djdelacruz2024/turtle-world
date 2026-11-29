@@ -113,6 +113,27 @@ function Bush({ obj }: { obj: WorldObject }) {
   )
 }
 
+/** A mysterious seed washed up by the pond. It glows faintly so he (and you) can spot it. */
+function Seed({ obj }: { obj: WorldObject }) {
+  const events = useInteract(obj)
+  return (
+    <group position={[obj.x, heightAt(obj.x, obj.z), obj.z]} rotation={[0.2, obj.rotation, 0.1]} {...events}>
+      <mesh position={[0, 0.09, 0]} scale={[0.08, 0.1, 0.08]} castShadow>
+        <sphereGeometry args={[1, 16, 12]} />
+        <meshStandardMaterial color="#a0673a" emissive="#ffcf6b" emissiveIntensity={0.35} roughness={0.5} />
+      </mesh>
+      <mesh position={[0, 0.17, 0]} scale={[0.085, 0.04, 0.085]}>
+        <sphereGeometry args={[1, 16, 8]} />
+        <meshStandardMaterial color="#5e3b22" roughness={0.9} />
+      </mesh>
+      <mesh position={[0, 0.22, 0]} scale={[0.012, 0.04, 0.012]}>
+        <cylinderGeometry args={[1, 1, 1, 6]} />
+        <meshStandardMaterial color="#5e3b22" />
+      </mesh>
+    </group>
+  )
+}
+
 /** Flowers are instanced: dozens of them cost three draw calls. */
 function Flowers({ flowers }: { flowers: WorldObject[] }) {
   const visit = useWorld((s) => s.visit)
@@ -186,6 +207,8 @@ export function Props() {
             return <Rock key={o.id} obj={o} />
           case 'bush':
             return <Bush key={o.id} obj={o} />
+          case 'seed':
+            return <Seed key={o.id} obj={o} />
           default:
             return null
         }

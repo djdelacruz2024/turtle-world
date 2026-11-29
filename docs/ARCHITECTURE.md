@@ -40,6 +40,30 @@ Dev worker (isolated)          git worktree → turtle/* branch → PR → CI (n
 - `/ws` rejects connections from any origin other than the local UI, so other websites can't
   drive the turtle through your browser.
 
+### Inner life (M3a)
+
+`server/app/inner/` holds his feelings and choices. It's deterministic given an RNG and runs on
+game time.
+
+- `feelings.py`: emotions, needs, personality, baselines, mood, and the face for each feeling.
+- `familiarity.py`: per-key familiarity that grows with repetition and decays with time apart.
+  Novelty = floor + (1 − floor)·e^(−k·familiarity). Activity familiarity weighs 70% and the specific
+  target 30%, so "a different flower" still counts as "flowers again".
+- `places.py`: attachment per 4×4 cell, built from good moments; his top cells are his favorites.
+- `mind.py`: `InnerLife` ties these together, with taste learning (prediction error with a slow pull
+  back toward his nature) and hobby skills.
+- `activities.py`: the catalog, candidate generation, a utility score shaped by emotion and
+  personality (a sad homebody seeks comfort, a sad adventurer seeks joy), and a softmax pick. In M3b
+  the LLM takes over choosing. This scorer stays as his autopilot and as the fallback when the budget
+  runs out.
+- `surprises.py`: rare world events; boredom makes them a little more frequent.
+- `simulate.py`: headless life simulation. `tests/test_wellbeing.py` simulates 14 days for several
+  personalities and fails the build if he spirals, stays sad, gets stuck on one activity, or stops
+  sleeping.
+
+Every experience is logged as an event with an **importance** (1-10) taken from how strongly he
+felt it. Vivid moments will be what his M3b memory retrieves first.
+
 ### Shared formulas
 
 Terrain height and sun position are computed on both sides: the server to place the turtle, the
