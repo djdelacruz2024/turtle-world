@@ -1,7 +1,9 @@
 import { formatClock, sunElevation } from '../sim/clock'
 import { EXPRESSIONS } from '../sim/expressions'
 import { WEATHERS } from '../sim/weather'
+import { useState } from 'react'
 import { REAL_TIME_SCALE, useWorld } from '../state/world'
+import { Gallery } from './Gallery'
 
 const SPEEDS: [string, number][] = [
   ['⏸', 0],
@@ -22,6 +24,7 @@ export function HUD() {
   const timeScale = useWorld((s) => s.timeScale)
   const activity = useWorld((s) => s.activity)
   const status = useWorld((s) => s.status)
+  const [gallery, setGallery] = useState(false)
   const autonomous = useWorld((s) => s.inner?.autonomous ?? true)
   const { setTimeScale, setTimeOfDay, setWeather, setAutoWeather, setAutonomy, showExpression, playEmote } =
     useWorld.getState()
@@ -39,6 +42,11 @@ export function HUD() {
         </div>
         <div className="brain">Mind: instincts (rule-based) · AI brain arrives in M3b</div>
       </div>
+
+      <div className="panel places">
+        <button onClick={() => setGallery(true)}>🖼 Gallery</button>
+      </div>
+      {gallery && <Gallery onClose={() => setGallery(false)} />}
 
       <div className="panel controls">
         <section>

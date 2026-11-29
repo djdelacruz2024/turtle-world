@@ -60,6 +60,12 @@ export interface CompanionView {
   level: 'acquaintance' | 'friend' | 'best friend'
 }
 
+export interface Outfit {
+  hat: string | null
+  face: string | null
+  neck: string | null
+}
+
 export interface StateMessage {
   type: 'state'
   day: number
@@ -77,6 +83,8 @@ export interface StateMessage {
   inner: InnerView
   surprises: SurpriseView[]
   companions: CompanionView[]
+  outfit: Outfit
+  latestPainting: string | null
 }
 
 export type ServerMessage =

@@ -6,6 +6,7 @@ import {
   type ConnectionStatus,
   defaultServerUrl,
   type InnerView,
+  type Outfit,
   type ServerMessage,
   type StateMessage,
   type SurpriseView,
@@ -56,6 +57,8 @@ interface WorldState {
   inner: InnerView | null
   surprises: SurpriseView[]
   companions: CompanionView[]
+  outfit: Outfit
+  latestPainting: string | null
 
   objects: WorldObject[]
 
@@ -98,6 +101,10 @@ function applyState(msg: StateMessage, prev: WorldState): Partial<WorldState> {
     inner: msg.inner,
     surprises: msg.surprises,
     companions: msg.companions ?? [],
+    // Keep the same object when nothing changed, so the turtle's hat doesn't re-render 10x/s.
+    outfit:
+      msg.outfit && JSON.stringify(msg.outfit) !== JSON.stringify(prev.outfit) ? msg.outfit : prev.outfit,
+    latestPainting: msg.latestPainting ?? null,
   }
 }
 
@@ -122,6 +129,8 @@ export const useWorld = create<WorldState>((set, get) => ({
   inner: null,
   surprises: [],
   companions: [],
+  outfit: { hat: null, face: null, neck: null },
+  latestPainting: null,
 
   objects: [],
 

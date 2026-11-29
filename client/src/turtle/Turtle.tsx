@@ -14,6 +14,7 @@ import { FACES, type FaceParams, type Pose } from '../sim/expressions'
 import { lerp, smoothstep } from '../sim/math'
 import { groundY } from '../sim/terrain'
 import { useWorld } from '../state/world'
+import { HeadWear, NeckWear } from './Outfit'
 
 /*
  * A procedural cartoon turtle. Everything is built from primitives so there
@@ -395,6 +396,7 @@ export function Turtle() {
             <mesh ref={oMouth} position={[0, -0.09, 0.255]} material={MOUTH}>
               <torusGeometry args={[0.028, 0.012, 8, 20]} />
             </mesh>
+            <HeadWear />
           </group>
         </group>
 
@@ -415,6 +417,8 @@ export function Turtle() {
             ))}
           </group>
         ))}
+
+        <NeckWear />
 
         {/* Z's while sleeping */}
         <group ref={zzz} visible={false}>

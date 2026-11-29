@@ -11,6 +11,7 @@ from dataclasses import asdict, dataclass, field
 from typing import Any, Literal
 
 from ..inner import activities as act
+from ..inner import art, wardrobe
 from ..inner.companions import SPECIES, Companion, spawn_companions, update_companion
 from ..inner.feelings import expression_for, mood_label
 from ..inner.mind import InnerLife
@@ -18,7 +19,7 @@ from ..inner.places import cell_center, cell_key
 from ..inner.surprises import Surprise, spawn
 from .mathutil import approach
 from .motion import MoveIntent, TurtleBody, Vec2, step_body
-from .objects import INTERACT_RADIUS, WorldObject
+from .objects import INTERACT_RADIUS, WorldObject, ensure_furniture
 from .weather import OVERCAST, Weather, is_night, next_weather
 
 Expression = Literal[
@@ -80,6 +81,7 @@ class Run:
 
     plan: act.Candidate
     phase: Literal["going", "doing"] = "going"
+    subject: str | None = None  # what he's painting
     going_seconds: float = 0.0
     started_at: float = 0.0  # game hours when "doing" began
     dwell: float = 0.0  # game hours to spend doing it
@@ -124,6 +126,13 @@ class World:
 
         self.objects: dict[str, WorldObject] = {o.id: o for o in objects}
         self.objects_version = 1
+        if ensure_furniture(self.objects):
+            self.objects_version += 1
+        self.wardrobe: list[str] = wardrobe.starting_wardrobe()
+        self.outfit: dict[str, str | None] = {"hat": None, "face": None, "neck": None}
+        self.painting_counter = 0
+        self.latest_painting: str | None = None
+        self.pending_paintings: list[art.Painting] = []
         self.companions: dict[str, Companion] = spawn_companions(self.rng, self._trees())
         self.milestones: dict[str, dict[str, Any]] = {}  # first friend, first painting, ...
         self.surprises: list[Surprise] = []
@@ -341,8 +350,31 @@ class World:
             self.inner.sleeping = True
             self.log_event("fell_asleep", importance=1)
             return
+        if plan.kind == "paint":
+            # Decide what to paint first: an old subject feels less inspiring than a new one.
+            run.subject = art.choose_subject(self)
+            plan.key = f"paint:{run.subject}"
+            self.activity = f"Painting {art.SUBJECT_TITLE.get(run.subject, run.subject).lower()}"
 
         exp = act.experience(self, plan)
+        if plan.kind == "dress_up":
+            outfit = wardrobe.choose_outfit(self)
+            wardrobe.wear(self, outfit)
+            wardrobe.learn_item_taste(self, outfit, exp.joy / max(exp.expected, 0.05) / 2)
+            self.log_event("dressed", outfit=outfit, importance=2)
+            if any(outfit.values()):
+                self.milestone("first outfit", outfit=outfit)
+        if (
+            plan.kind == "visit_flower"
+            and "flower_crown" not in self.wardrobe
+            and self.inner.skill_level("gardening") >= 2
+            and self.rng.random() < 0.2
+        ):
+            # A good gardener can weave his own flower crown.
+            self.wardrobe.append("flower_crown")
+            self.inner.emotions.add(pride=0.35, joy=0.2)
+            self.log_event("crafted", item="flower_crown", importance=7)
+            self.milestone("first thing he made", item="flower_crown")
         data: dict[str, Any] = {
             "activity": plan.kind,
             "target": plan.key,
@@ -369,6 +401,15 @@ class World:
         if run.plan.kind == "sleep":
             self.inner.sleeping = False
             self.log_event("woke", energy=round(self.inner.needs.energy, 2), importance=1)
+        if run.plan.kind == "paint" and run.subject:
+            p = art.paint(self, run.subject)
+            self.pending_paintings.append(p)
+            self.latest_painting = p.id
+            # Painting what he feels takes some of the weight off.
+            self.inner.emotions.sadness *= 0.75
+            self.inner.emotions.add(calm=0.1, pride=0.05 + 0.02 * p.skill)
+            self.log_event("painted", painting=p.id, title=p.title, subject=p.subject, importance=5)
+            self.milestone("first painting", painting=p.id, title=p.title)
         level = act.finish(self, run.plan, spent)
         if level:
             hobby = act.HOBBY_FOR[run.plan.kind]
@@ -385,7 +426,13 @@ class World:
         self.pose = None
 
     def approach_point(self, obj: WorldObject) -> Vec2:
-        """Stop just short of the object, on the side he's coming from."""
+        """Stop just short of the object, on the side he's coming from.
+
+        Furniture has a front: he stands facing the canvas or the mirror, not behind it.
+        """
+        if obj.kind in ("easel", "dresser"):
+            r = INTERACT_RADIUS[obj.kind] + 0.35
+            return Vec2(obj.x + math.sin(obj.rotation) * r, obj.z + math.cos(obj.rotation) * r)
         dx, dz = self.body.x - obj.x, self.body.z - obj.z
         d = math.hypot(dx, dz) or 1.0
         r = INTERACT_RADIUS[obj.kind] * obj.scale
@@ -604,6 +651,8 @@ class World:
             "inner": self.inner_view(),
             "surprises": [s.to_wire() for s in self.surprises],
             "companions": [c.to_wire() for c in self.companions.values()],
+            "outfit": self.outfit,
+            "latestPainting": self.latest_painting,
         }
 
     def objects_message(self) -> dict[str, Any]:
@@ -636,6 +685,10 @@ class World:
             "surprise_counter": self.surprise_counter,
             "companions": [c.to_dict() for c in self.companions.values()],
             "milestones": self.milestones,
+            "wardrobe": self.wardrobe,
+            "outfit": self.outfit,
+            "painting_counter": self.painting_counter,
+            "latest_painting": self.latest_painting,
             "inner": self.inner.to_dict(self.game_hours),
         }
 
@@ -662,4 +715,8 @@ class World:
         if "companions" in data:  # older worlds keep the neighbors spawned in __init__
             w.companions = {c["id"]: Companion(**c) for c in data["companions"]}
         w.milestones = data.get("milestones", {})
+        w.wardrobe = data.get("wardrobe", w.wardrobe)
+        w.outfit = data.get("outfit", w.outfit)
+        w.painting_counter = data.get("painting_counter", 0)
+        w.latest_painting = data.get("latest_painting")
         return w

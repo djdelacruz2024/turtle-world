@@ -12,6 +12,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from .inner.art import Painting
 from .sim.objects import WorldObject
 from .sim.world import World, WorldEvent
 
@@ -42,6 +43,18 @@ CREATE TABLE IF NOT EXISTS events (
     importance  INTEGER NOT NULL DEFAULT 1  -- 1-10: how strongly he felt it
 );
 CREATE INDEX IF NOT EXISTS events_kind ON events(kind);
+CREATE TABLE IF NOT EXISTS paintings (
+    id          TEXT PRIMARY KEY,
+    seq         INTEGER NOT NULL,       -- order painted
+    at          REAL NOT NULL,          -- wall clock
+    day         INTEGER NOT NULL,
+    time_of_day REAL NOT NULL,
+    title       TEXT NOT NULL,
+    subject     TEXT NOT NULL,
+    skill       INTEGER NOT NULL,
+    spec        TEXT NOT NULL,          -- JSON: how to draw it
+    feelings    TEXT NOT NULL           -- JSON: how he felt while painting it
+);
 """
 
 
@@ -136,6 +149,50 @@ class Store:
                     for e in events
                 ],
             )
+
+    def add_paintings(self, paintings: list[Painting], at: float | None = None) -> None:
+        if not paintings:
+            return
+        now = at if at is not None else time.time()
+        with self.conn:
+            self.conn.executemany(
+                "INSERT OR REPLACE INTO paintings"
+                "(id, seq, at, day, time_of_day, title, subject, skill, spec, feelings) "
+                "VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                [
+                    (
+                        p.id,
+                        int(p.id.rsplit("-", 1)[-1]),
+                        now,
+                        p.day,
+                        p.time_of_day,
+                        p.title,
+                        p.subject,
+                        p.skill,
+                        json.dumps(p.spec),
+                        json.dumps(p.feelings),
+                    )
+                    for p in paintings
+                ],
+            )
+
+    def paintings(self, limit: int = 60) -> list[dict[str, Any]]:
+        rows = self.conn.execute(
+            "SELECT * FROM paintings ORDER BY seq DESC LIMIT ?", (limit,)
+        ).fetchall()
+        return [
+            {
+                "id": r["id"],
+                "day": r["day"],
+                "timeOfDay": r["time_of_day"],
+                "title": r["title"],
+                "subject": r["subject"],
+                "skill": r["skill"],
+                "spec": json.loads(r["spec"]),
+                "feelings": json.loads(r["feelings"]),
+            }
+            for r in rows
+        ]
 
     def recent_events(self, limit: int = 50) -> list[dict[str, Any]]:
         rows = self.conn.execute(

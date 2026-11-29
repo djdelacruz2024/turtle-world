@@ -157,4 +157,5 @@ HOBBY_FOR: dict[str, str] = {
     "swim": "swimming",
     "stargaze": "stargazing",
     "cloud_watch": "cloud watching",
+    "paint": "painting",
 }

@@ -61,6 +61,11 @@ def create_app(db_path: str | Path | None = None, tick_hz: float = 10.0) -> Fast
     def events(limit: int = Query(50, ge=1, le=500)) -> list[dict[str, Any]]:
         return runtime().store.recent_events(limit)
 
+    @app.get("/api/paintings")
+    def paintings(limit: int = Query(60, ge=1, le=500)) -> list[dict[str, Any]]:
+        """His gallery, newest first."""
+        return runtime().store.paintings(limit)
+
     @app.websocket("/ws")
     async def ws(websocket: WebSocket) -> None:
         origin = websocket.headers.get("origin")

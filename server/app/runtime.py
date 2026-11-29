@@ -40,7 +40,13 @@ class Runtime:
 
     def _persist(self, world: World) -> None:
         self.store.append_events(world.drain_events())
+        self._flush_paintings(world)
         self.store.save_world(world)
+
+    def _flush_paintings(self, world: World) -> None:
+        if world.pending_paintings:
+            self.store.add_paintings(world.pending_paintings)
+            world.pending_paintings = []
 
     def save(self) -> None:
         self._persist(self.world)
@@ -67,6 +73,7 @@ class Runtime:
             try:
                 self.world.tick(dt)
                 self.store.append_events(self.world.drain_events())
+                self._flush_paintings(self.world)
                 if now - last_save >= self.save_every:
                     self.save()
                     last_save = now

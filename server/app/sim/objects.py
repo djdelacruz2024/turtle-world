@@ -7,7 +7,7 @@ from typing import Any, Literal
 from .mathutil import TAU, mulberry32
 from .terrain import WORLD_RADIUS, is_near_pond
 
-ObjectKind = Literal["tree", "pine", "rock", "flower", "bush", "seed"]
+ObjectKind = Literal["tree", "pine", "rock", "flower", "bush", "seed", "dresser", "easel"]
 
 # How close the turtle stands to an object to interact with it.
 INTERACT_RADIUS: dict[str, float] = {
@@ -17,6 +17,8 @@ INTERACT_RADIUS: dict[str, float] = {
     "flower": 0.85,  # flower sits just under his nose
     "bush": 1.0,
     "seed": 0.7,
+    "dresser": 0.8,
+    "easel": 0.9,
 }
 
 _SPACING: dict[str, float] = {"tree": 3.2, "pine": 2.8, "rock": 1.6, "flower": 0.5, "bush": 1.6}
@@ -46,6 +48,24 @@ class WorldObject:
         d = asdict(self)
         d["createdBy"] = d.pop("created_by")
         return d
+
+
+# His dresser and easel, in the clear meadow at the middle of the world.
+FURNITURE: list[tuple[str, ObjectKind, float, float]] = [
+    ("dresser-1", "dresser", -2.0, 1.8),
+    ("easel-1", "easel", 2.2, 1.6),
+]
+
+
+def ensure_furniture(objects: dict[str, WorldObject]) -> bool:
+    """Add the dresser and easel if this world predates them. Returns True if anything changed."""
+    changed = False
+    for oid, kind, x, z in FURNITURE:
+        if oid not in objects:
+            facing = math.atan2(-x, -z)  # turned toward the middle of the meadow
+            objects[oid] = WorldObject(oid, kind, x, z, facing, 1.0, 0, created_by="world")
+            changed = True
+    return changed
 
 
 def generate_starter_world(seed: int = 42) -> list[WorldObject]:

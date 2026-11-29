@@ -66,6 +66,8 @@ CATALOG: dict[str, ActivityDef] = {
         ActivityDef("shelter",      0.10, 0.0,    0.35,   0,     0.03,  (0.5, 1.5),   "sit",     None,     "Sheltering under a tree"),
         ActivityDef("rain_dance",   0.40, 0.15,   0.0,    0,     0,     (0.1, 0.25),  None,      "hop",    "Dancing in the rain"),
         ActivityDef("see_surprise", 0.60, 0.30,   0.0,    0.06,  0,     (0.08, 0.2),  None,      "lookUp", "Watching something wonderful"),
+        ActivityDef("dress_up",     0.30, 0.08,   0.08,   0,     0,     (0.05, 0.12), None,      "hop",    "Trying on clothes"),
+        ActivityDef("paint",        0.34, 0.12,   0.10,   0,     0,     (0.3, 0.8),   "sit",     None,     "Painting at the easel"),
         ActivityDef("visit_friend", 0.30, 0.05,   0.10,   0,     0,     (0.25, 0.7),  "sit",     None,     "Spending time with a friend"),
     ]
 }
@@ -84,6 +86,8 @@ OBJECT_ACTIVITY = {
     "rock": "visit_rock",
     "bush": "visit_bush",
     "seed": "see_surprise",
+    "dresser": "dress_up",
+    "easel": "paint",
 }
 
 

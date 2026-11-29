@@ -83,6 +83,9 @@ DEFAULT_TASTES: dict[str, float] = {
     "shelter": 0.9,
     "rain_dance": 0.8,
     "see_surprise": 1.2,
+    "dress_up": 0.9,
+    "paint": 1.0,
+    "visit_friend": 1.0,
 }
 
 
