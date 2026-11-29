@@ -11,6 +11,7 @@ from dataclasses import asdict, dataclass, field
 from typing import Any, Literal
 
 from ..inner import activities as act
+from ..inner.companions import SPECIES, Companion, spawn_companions, update_companion
 from ..inner.feelings import expression_for, mood_label
 from ..inner.mind import InnerLife
 from ..inner.places import cell_center, cell_key
@@ -123,6 +124,8 @@ class World:
 
         self.objects: dict[str, WorldObject] = {o.id: o for o in objects}
         self.objects_version = 1
+        self.companions: dict[str, Companion] = spawn_companions(self.rng, self._trees())
+        self.milestones: dict[str, dict[str, Any]] = {}  # first friend, first painting, ...
         self.surprises: list[Surprise] = []
         self.surprise_counter = 0
         self.pending_events: list[WorldEvent] = []
@@ -135,6 +138,18 @@ class World:
         self._advance_clock(hours)
         self._advance_weather(dt)
         self._update_surprises(hours)
+        trees = self._trees()
+        for comp in self.companions.values():
+            update_companion(
+                comp,
+                dt=dt,
+                hours=hours,
+                t=self.time_of_day,
+                rng=self.rng,
+                turtle=(self.body.x, self.body.z),
+                turtle_speed=abs(self.body.speed),
+                trees=trees,
+            )
 
         doing = self.run.plan.kind if self.run and self.run.phase == "doing" else None
         self.inner.update(
@@ -243,7 +258,19 @@ class World:
         else:
             self.target = plan.target
 
+    def _trees(self) -> list[tuple[float, float, float]]:
+        return [(o.x, o.z, o.scale) for o in self.objects.values() if o.kind in ("tree", "pine")]
+
+    def milestone(self, what: str, **data: Any) -> None:
+        """Firsts in his life. Recorded once, remembered vividly."""
+        if what in self.milestones:
+            return
+        self.milestones[what] = {"day": self.day, "time": round(self.time_of_day, 2), **data}
+        self.log_event("milestone", what=what, importance=9, **data)
+
     def _line(self, plan: act.Candidate, d: act.ActivityDef) -> str:
+        if plan.companion_id and (comp := self.companions.get(plan.companion_id)):
+            return f"Spending time with {SPECIES[comp.species].label}"
         if plan.kind == "see_surprise" and plan.surprise_id:
             s = self._surprise(plan.surprise_id)
             if s:
@@ -284,6 +311,19 @@ class World:
         ):
             self._cancel_run()  # it flew away before he got there
             return
+        if plan.companion_id:
+            comp = self.companions.get(plan.companion_id)
+            if (
+                comp is None
+                or comp.state == "hidden"
+                or math.hypot(comp.x - self.body.x, comp.z - self.body.z)
+                > comp.comfort_distance(0) + 3
+            ):
+                self.inner.emotions.add(sadness=0.04)  # it slipped away before he got there
+                self.log_event("friend_left", companion=plan.companion_id, importance=2)
+                self._cancel_run()
+                return
+            self.body.heading = math.atan2(comp.x - self.body.x, comp.z - self.body.z)
         if plan.object_id and plan.object_id in self.objects:
             obj = self.objects[plan.object_id]
             self.body.heading = math.atan2(obj.x - self.body.x, obj.z - self.body.z)
@@ -563,6 +603,7 @@ class World:
             "activity": self.activity,
             "inner": self.inner_view(),
             "surprises": [s.to_wire() for s in self.surprises],
+            "companions": [c.to_wire() for c in self.companions.values()],
         }
 
     def objects_message(self) -> dict[str, Any]:
@@ -593,6 +634,8 @@ class World:
             "activity": self.activity,
             "autonomous": self.autonomous,
             "surprise_counter": self.surprise_counter,
+            "companions": [c.to_dict() for c in self.companions.values()],
+            "milestones": self.milestones,
             "inner": self.inner.to_dict(self.game_hours),
         }
 
@@ -616,4 +659,7 @@ class World:
         w.activity = data.get("activity", w.activity)
         w.autonomous = data.get("autonomous", True)
         w.surprise_counter = data.get("surprise_counter", 0)
+        if "companions" in data:  # older worlds keep the neighbors spawned in __init__
+            w.companions = {c["id"]: Companion(**c) for c in data["companions"]}
+        w.milestones = data.get("milestones", {})
         return w

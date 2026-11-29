@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import {
   Connection,
   type Command,
+  type CompanionView,
   type ConnectionStatus,
   defaultServerUrl,
   type InnerView,
@@ -54,6 +55,7 @@ interface WorldState {
   activity: string
   inner: InnerView | null
   surprises: SurpriseView[]
+  companions: CompanionView[]
 
   objects: WorldObject[]
 
@@ -95,6 +97,7 @@ function applyState(msg: StateMessage, prev: WorldState): Partial<WorldState> {
     activity: msg.activity,
     inner: msg.inner,
     surprises: msg.surprises,
+    companions: msg.companions ?? [],
   }
 }
 
@@ -118,6 +121,7 @@ export const useWorld = create<WorldState>((set, get) => ({
   activity: 'Connecting…',
   inner: null,
   surprises: [],
+  companions: [],
 
   objects: [],
 

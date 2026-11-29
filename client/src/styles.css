@@ -212,6 +212,18 @@ button.on {
 .fill.need {
   background: #7aa7d9;
 }
+.friend {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 6px;
+}
+.friend .level {
+  font-size: 10px;
+  color: var(--muted);
+  min-width: 62px;
+  text-align: right;
+}
 .skills {
   display: flex;
   flex-wrap: wrap;

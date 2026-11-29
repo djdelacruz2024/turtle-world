@@ -22,6 +22,7 @@ from ..sim.mathutil import clamp
 from ..sim.motion import Vec2
 from ..sim.terrain import POND_RADIUS, POND_X, POND_Z, WATER_LEVEL, height_at
 from ..sim.weather import is_night
+from .companions import SPECIES, befriend
 from .mind import HOBBY_FOR
 from .places import cell_center, cell_key
 
@@ -65,6 +66,7 @@ CATALOG: dict[str, ActivityDef] = {
         ActivityDef("shelter",      0.10, 0.0,    0.35,   0,     0.03,  (0.5, 1.5),   "sit",     None,     "Sheltering under a tree"),
         ActivityDef("rain_dance",   0.40, 0.15,   0.0,    0,     0,     (0.1, 0.25),  None,      "hop",    "Dancing in the rain"),
         ActivityDef("see_surprise", 0.60, 0.30,   0.0,    0.06,  0,     (0.08, 0.2),  None,      "lookUp", "Watching something wonderful"),
+        ActivityDef("visit_friend", 0.30, 0.05,   0.10,   0,     0,     (0.25, 0.7),  "sit",     None,     "Spending time with a friend"),
     ]
 }
 # fmt: on
@@ -92,6 +94,7 @@ class Candidate:
     target: Vec2 | None
     object_id: str | None = None
     surprise_id: str | None = None
+    companion_id: str | None = None
     context: float = 1.0
     expected_joy: float = 0.0
     utility: float = 0.0
@@ -159,6 +162,16 @@ def candidates(world: World) -> list[Candidate]:
             out.append(Candidate("shelter", "shelter", world.approach_point(nearest)))
         out.append(Candidate("rain_dance", "rain", here))
 
+    # Friends: he keeps a respectful distance that shrinks as trust grows.
+    for comp in world.companions.values():
+        if comp.state == "hidden":
+            continue
+        standoff = max(0.9, comp.comfort_distance(1.2) + 0.3)
+        dx, dz = here.x - comp.x, here.z - comp.z
+        d = math.hypot(dx, dz) or 1.0
+        spot = Vec2(comp.x + dx / d * standoff, comp.z + dz / d * standoff)
+        out.append(Candidate("visit_friend", comp.id, spot, companion_id=comp.id))
+
     for s in world.surprises:
         if s.kind == "shooting_star" or s.seen:
             continue
@@ -177,7 +190,18 @@ def expected_joy(world: World, c: Candidate) -> float:
     taste = inner.tastes.get(c.kind, 1.0)
     nov = inner.novelty(c.kind, c.key, world.game_hours)
     mastery = 1 + 0.08 * inner.skill_level_for(c.kind)
-    return d.base_joy * taste * nov * c.context * mastery
+    joy = d.base_joy * taste * nov * c.context * mastery
+    if c.companion_id and (comp := world.companions.get(c.companion_id)):
+        joy *= 0.6 + 0.6 * comp.trust  # time with a friend means more as you get closer
+    return joy
+
+
+def company_value(world: World, c: Candidate) -> float:
+    """How much an hour together fills his need for company. Does not wear out."""
+    comp = world.companions.get(c.companion_id or "")
+    if comp is None:
+        return 0.0
+    return 0.3 * (0.4 + 0.6 * comp.trust) * SPECIES[comp.species].affinity
 
 
 def score(world: World, c: Candidate) -> Candidate:
@@ -193,7 +217,9 @@ def score(world: World, c: Candidate) -> Candidate:
         "comfort": d.comfort_gain
         * (1 - n.comfort)
         * (0.5 + p.routine_love + e.sadness * (1 - p.openness) + e.nervousness),
-        "social": d.social_gain * (1 - n.social) * 2,
+        "social": (d.social_gain + company_value(world, c) * 0.5)
+        * (1 - n.social)
+        * (1 + p.sociability),
         "energy": d.energy_gain * (1 - n.energy) * 1.5,
         "curiosity": 0.35 * e.curiosity if c.kind == "see_surprise" else 0.0,
         "tired": 0.0,
@@ -280,6 +306,8 @@ def experience(world: World, c: Candidate) -> Experience:
         social=d.social_gain,
         energy=d.energy_gain,
     )
+    if c.companion_id:
+        n.add(social=company_value(world, c) * 0.15)  # hello again
     inner.familiarity.bump(c.kind, now)
     inner.familiarity.bump(c.key, now)
     # Good moments make a place meaningful.
@@ -296,6 +324,15 @@ def finish(world: World, c: Candidate, hours_spent: float) -> int | None:
     if c.kind != "sleep":
         # Long sessions wear in more than quick ones: an hour in the pond isn't one dip.
         world.inner.familiarity.bump(c.kind, world.game_hours, hours_spent)
+    if c.companion_id and (comp := world.companions.get(c.companion_id)):
+        world.inner.needs.add(social=company_value(world, c) * hours_spent)
+        reached = befriend(comp, hours_spent, world.inner.emotions.calm)
+        if reached:
+            world.inner.emotions.add(joy=0.3, pride=0.1)
+            world.log_event(
+                "friendship", companion=comp.id, species=comp.species, level=reached, importance=8
+            )
+            world.milestone(f"first {reached}", companion=comp.id, species=comp.species)
     hobby = HOBBY_FOR.get(c.kind)
     if hobby is None:
         return None

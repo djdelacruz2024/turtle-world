@@ -58,6 +58,8 @@ def main() -> None:
     print("\nskills:", ", ".join(f"{h} {lvl}" for h, lvl in r.skills.items()) or "none")
     print("favorite places:", ", ".join(f"{k} ({v:.2f})" for k, v in r.favorites) or "none")
     print("learned tastes:", r.tastes)
+    print("friends:", ", ".join(f"{k} {lvl} ({t})" for k, (lvl, t) in r.friends.items()))
+    print("milestones:", {k: f"day {v['day']}" for k, v in r.milestones.items()})
     interesting = ("saw_shooting_star", "found_seed", "skill_up", "gave_up", "weather_changed")
     print("notable:", {k: r.events[k] for k in interesting if r.events[k]})
 

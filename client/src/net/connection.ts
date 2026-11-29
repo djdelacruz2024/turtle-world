@@ -49,6 +49,17 @@ export interface SurpriseView {
   seen: boolean
 }
 
+export interface CompanionView {
+  id: string
+  species: 'frog' | 'bird' | 'rabbit'
+  x: number
+  z: number
+  perch: number
+  state: 'idle' | 'moving' | 'fleeing' | 'hidden'
+  trust: number
+  level: 'acquaintance' | 'friend' | 'best friend'
+}
+
 export interface StateMessage {
   type: 'state'
   day: number
@@ -65,6 +76,7 @@ export interface StateMessage {
   activity: string
   inner: InnerView
   surprises: SurpriseView[]
+  companions: CompanionView[]
 }
 
 export type ServerMessage =

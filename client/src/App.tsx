@@ -4,6 +4,7 @@ import { Turtle } from './turtle/Turtle'
 import { Feelings } from './ui/Feelings'
 import { HUD } from './ui/HUD'
 import { Atmosphere, Clouds, Rain } from './world/Atmosphere'
+import { Companions } from './world/Companions'
 import { FollowCamera } from './world/FollowCamera'
 import { Simulation } from './world/Simulation'
 import { Surprises } from './world/Surprises'
@@ -28,6 +29,7 @@ export default function App() {
           <Pond />
           <Props />
           <Surprises />
+          <Companions />
           <Turtle />
           <FollowCamera />
         </Suspense>

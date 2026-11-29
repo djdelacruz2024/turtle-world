@@ -33,6 +33,8 @@ class LifeReport:
     skills: dict[str, int] = field(default_factory=dict)
     favorites: list = field(default_factory=list)
     tastes: dict[str, float] = field(default_factory=dict)
+    friends: dict[str, tuple[str, float]] = field(default_factory=dict)
+    milestones: dict = field(default_factory=dict)
 
     @property
     def mean_mood(self) -> float:
@@ -80,4 +82,6 @@ def live(days: int, seed: int) -> LifeReport:
     report.skills = {h: inner.skill_level(h) for h in inner.skills}
     report.favorites = inner.places.favorites(world.game_hours)
     report.tastes = {k: round(v, 2) for k, v in inner.tastes.items()}
+    report.friends = {c.id: (c.level(), round(c.trust, 2)) for c in world.companions.values()}
+    report.milestones = world.milestones
     return report

@@ -1,4 +1,4 @@
-import type { EmotionName, NeedName } from '../net/connection'
+import type { CompanionView, EmotionName, NeedName } from '../net/connection'
 import { useWorld } from '../state/world'
 
 const EMOTION_LABEL: Record<EmotionName, string> = {
@@ -27,6 +27,33 @@ function Bar({ value, tone }: { value: number; tone: 'good' | 'bad' | 'need' }) 
     <span className="bar">
       <span className={`fill ${tone}`} style={{ width: `${Math.round(value * 100)}%` }} />
     </span>
+  )
+}
+
+const SPECIES_NAME: Record<CompanionView['species'], string> = {
+  frog: 'Frog',
+  bird: 'Songbird',
+  rabbit: 'Rabbit',
+}
+
+function Friends() {
+  const companions = useWorld((s) => s.companions)
+  if (!companions.length) return null
+  return (
+    <div className="rows needs">
+      {companions.map((c) => (
+        <div className="row-item" key={c.id} title={`${c.level} · trust ${c.trust.toFixed(2)}`}>
+          <span>
+            {SPECIES_NAME[c.species]}
+            {c.state === 'hidden' ? ' 💤' : ''}
+          </span>
+          <span className="friend">
+            <Bar value={c.trust} tone="good" />
+            <span className="level">{c.level}</span>
+          </span>
+        </div>
+      ))}
+    </div>
   )
 }
 
@@ -78,6 +105,8 @@ export function Feelings() {
           </div>
         ))}
       </div>
+
+      <Friends />
 
       {Object.keys(inner.skills).length > 0 && (
         <div className="skills">

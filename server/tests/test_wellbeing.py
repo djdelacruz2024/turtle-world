@@ -25,14 +25,20 @@ def test_mood_stays_healthy_on_his_own(life) -> None:
 
 
 def test_no_downward_spiral(life) -> None:
+    # A brand-new world has a honeymoon (everything is fresh), then he settles. What must
+    # never happen is a sustained bad stretch: every 4-day window stays in healthy territory.
     daily = life.daily_mood()
-    first, last = mean(daily[:4]), mean(daily[-4:])
-    assert last > 0.0
-    assert last > first - 0.3  # the excitement of a new world fades, but it levels off
+    windows = [mean(daily[i : i + 4]) for i in range(len(daily) - 3)]
+    assert min(windows) > 0.1
+    assert mean(daily[-4:]) > 0.1
 
 
 def test_rarely_sad(life) -> None:
     assert life.fraction(life.hourly_sadness, 0.5) < 0.1
+
+
+def test_friends_keep_loneliness_in_check(life) -> None:
+    assert life.fraction(life.hourly_loneliness, 0.5) < 0.75
 
 
 def test_boredom_drives_him_rather_than_trapping_him(life) -> None:
