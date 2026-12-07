@@ -36,6 +36,32 @@ const SPECIES_NAME: Record<CompanionView['species'], string> = {
   rabbit: 'Rabbit',
 }
 
+function Thought() {
+  const thought = useWorld((s) => s.thought)
+  const thinking = useWorld((s) => s.inner?.thinking ?? false)
+  const beliefs = useWorld((s) => s.inner?.beliefs ?? [])
+  if (!thought && !thinking && !beliefs.length) return null
+  return (
+    <div className="thought">
+      {thinking ? (
+        <div className="muted">💭 thinking it over…</div>
+      ) : (
+        thought && <div>💭 “{thought.text}”</div>
+      )}
+      {beliefs.length > 0 && (
+        <details>
+          <summary className="muted">What he believes about himself</summary>
+          <ul>
+            {beliefs.map((b) => (
+              <li key={b}>{b}</li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
+  )
+}
+
 function Friends() {
   const companions = useWorld((s) => s.companions)
   if (!companions.length) return null
@@ -87,6 +113,7 @@ export function Feelings() {
         {activity}
         {inner.doing && <div className="why">because: {inner.doing.reason}</div>}
       </div>
+      <Thought />
 
       <div className="rows">
         {emotions.map(([k, v]) => (

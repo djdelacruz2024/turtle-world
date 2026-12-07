@@ -8,6 +8,7 @@ The runtime (app/runtime.py) ticks it on a timer, persists it, and streams it to
 import math
 import random
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from typing import Any, Literal
 
@@ -41,6 +42,20 @@ OWNER_HOLD_SECONDS = 8.0
 GIVE_UP_SECONDS = 45.0
 # A surprise this close can pull him away from what he's doing.
 NOTICE_DISTANCE = 14.0
+# He only pauses this long (real seconds) for his brain before going on instinct.
+BRAIN_TIMEOUT = 20.0
+# Moments worth thinking about right away, rather than waiting for the next scheduled thought.
+NOTABLE_EVENTS = {
+    "woke",
+    "friendship",
+    "milestone",
+    "request_granted",
+    "request_declined",
+    "skill_up",
+    "saw_shooting_star",
+    "found_seed",
+    "crafted",
+}
 
 
 @dataclass(slots=True)
@@ -74,6 +89,15 @@ class WorldEvent:
     time_of_day: float
     data: dict[str, Any] = field(default_factory=dict)
     importance: int = 1
+
+
+@dataclass(slots=True)
+class Awaiting:
+    """He's pausing to think over these options; his brain has been asked."""
+
+    token: int
+    options: list[act.Candidate]
+    waited: float = 0.0
 
 
 @dataclass(slots=True)
@@ -115,6 +139,16 @@ class World:
 
         self.inner = inner or InnerLife.born(self.rng)
         self.autonomous = True
+        # His brain (M3b). The runtime sets brain_gate when an AI brain is available.
+        self.brain_gate: Callable[[World], bool] | None = None
+        self.awaiting: Awaiting | None = None
+        self.awaiting_counter = 0
+        self.notable = False  # something happened worth thinking about soon
+        self.name: str | None = None  # he chooses it himself
+        self.beliefs: list[str] = []  # what he believes about himself, from reflection
+        self.thought: str | None = None  # his latest thought, in his own words
+        self.thought_seq = 0
+        self.last_reflection_wall = 0.0  # wall clock of his last reflection
         self.run: Run | None = None
         self.owner_hold = 0.0
 
@@ -187,6 +221,11 @@ class World:
             self._cancel_run()
         if manual:
             self.target = None
+            self.awaiting = None
+        if self.awaiting:
+            self.awaiting.waited += dt
+            if self.awaiting.waited > BRAIN_TIMEOUT:
+                self.instinct_choice(self.awaiting.token)
         self.owner_hold = max(0.0, self.owner_hold - dt)
 
         if (
@@ -196,6 +235,7 @@ class World:
             and self.target is None
             and self.owner_hold <= 0
             and self.emote is None
+            and self.awaiting is None
         ):
             self._decide()
 
@@ -258,9 +298,60 @@ class World:
     # ------------------------------------------------------------------ inner life
 
     def _decide(self) -> None:
+        if self.brain_gate is not None and self.brain_gate(self):
+            options = act.shortlist(self)
+            if options:
+                self.awaiting_counter += 1
+                self.awaiting = Awaiting(self.awaiting_counter, options)
+                self.notable = False
+                self.activity = "Thinking it over"
+                return
         plan = act.choose(self)
         if plan is not None:
             self._start_run(plan)
+
+    def accept_choice(self, token: int, index: int, thought: str) -> bool:
+        """His brain chose. Returns False if the moment has passed (he moved on already)."""
+        a = self.awaiting
+        if a is None or a.token != token or not 0 <= index < len(a.options):
+            return False
+        self.awaiting = None
+        plan = a.options[index]
+        plan.reason = "thought it over"
+        if thought:
+            self.thought = thought
+            self.thought_seq += 1
+        self.log_event("decided", choice=plan.kind, target=plan.key, thought=thought, importance=3)
+        self._start_run(plan)
+        return True
+
+    def instinct_choice(self, token: int) -> None:
+        """No answer from his brain (timeout, budget, error): his instincts choose instead."""
+        a = self.awaiting
+        if a is None or a.token != token:
+            return
+        self.awaiting = None
+        plan = act.pick(self, a.options)
+        if plan is not None:
+            self._start_run(plan)
+
+    def reflect(self, summary: str, beliefs: list[str], name: str | None) -> None:
+        """He looked back on his recent life."""
+        if beliefs:
+            self.beliefs = beliefs
+        if name and not self.name:
+            self.name = name
+            self.milestone("chose his name", name=name)
+        if summary:
+            self.log_event("reflected", summary=summary, importance=6)
+
+    def rephrase_request(self, request_id: str, text: str | None) -> None:
+        req = next((r for r in self.requests if r.id == request_id), None)
+        if req is None or req.status != "open":
+            return
+        if text:
+            req.template, req.text = req.text, text
+        req.phrased = True  # even if phrasing failed: don't keep retrying
 
     def _start_run(self, plan: act.Candidate, by_owner: bool = False) -> None:
         self.run = Run(plan, by_owner=by_owner)
@@ -489,6 +580,7 @@ class World:
         self.activity = "Deciding what to do"
 
     def _cancel_run(self) -> None:
+        self.awaiting = None
         if self.run and self.run.plan.kind == "sleep":
             self.inner.sleeping = False
         self.run = None
@@ -562,6 +654,8 @@ class World:
     # ------------------------------------------------------------------ events
 
     def log_event(self, kind: str, /, importance: int = 1, **data: Any) -> None:
+        if kind in NOTABLE_EVENTS:
+            self.notable = True
         self.pending_events.append(
             WorldEvent(kind, self.day, round(self.time_of_day, 3), data, importance)
         )
@@ -700,6 +794,8 @@ class World:
                 for x, z in [cell_center(key)]
             ],
             "autonomous": self.autonomous,
+            "beliefs": self.beliefs,
+            "thinking": self.awaiting is not None,
         }
 
     def snapshot(self) -> dict[str, Any]:
@@ -724,6 +820,8 @@ class World:
             "outfit": self.outfit,
             "latestPainting": self.latest_painting,
             "openRequest": (r.to_wire() if (r := self.open_request()) else None),
+            "name": self.name,
+            "thought": {"text": self.thought, "seq": self.thought_seq} if self.thought else None,
         }
 
     def objects_message(self) -> dict[str, Any]:
@@ -765,6 +863,11 @@ class World:
             "requests": [asdict(r) for r in self.requests],
             "request_counter": self.request_counter,
             "last_sample_hour": self.last_sample_hour,
+            "name": self.name,
+            "beliefs": self.beliefs,
+            "thought": self.thought,
+            "thought_seq": self.thought_seq,
+            "last_reflection_wall": self.last_reflection_wall,
             "inner": self.inner.to_dict(self.game_hours),
         }
 
@@ -797,6 +900,11 @@ class World:
         w.latest_painting = data.get("latest_painting")
         w.counts = Counter(data.get("counts", {}))
         w.unlocks = set(data.get("unlocks", []))
+        w.name = data.get("name")
+        w.beliefs = data.get("beliefs", [])
+        w.thought = data.get("thought")
+        w.thought_seq = data.get("thought_seq", 0)
+        w.last_reflection_wall = data.get("last_reflection_wall", 0.0)
         w.requests = [wishes.Request(**r) for r in data.get("requests", [])]
         w.request_counter = data.get("request_counter", 0)
         w.last_sample_hour = data.get("last_sample_hour", int(game_hours))

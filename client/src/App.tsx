@@ -1,5 +1,6 @@
 import { Canvas } from '@react-three/fiber'
 import { Suspense } from 'react'
+import { ThoughtBubble } from './turtle/ThoughtBubble'
 import { Turtle } from './turtle/Turtle'
 import { Feelings } from './ui/Feelings'
 import { HUD } from './ui/HUD'
@@ -31,6 +32,7 @@ export default function App() {
           <Surprises />
           <Companions />
           <Turtle />
+          <ThoughtBubble />
           <FollowCamera />
         </Suspense>
       </Canvas>

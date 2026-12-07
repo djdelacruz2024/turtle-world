@@ -369,6 +369,39 @@ button.asking {
   color: var(--accent);
 }
 
+.thought {
+  font-size: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.thought ul {
+  margin: 4px 0 0;
+  padding-left: 16px;
+  font-size: 11px;
+}
+.thought summary {
+  cursor: pointer;
+  font-size: 11px;
+}
+.bubble {
+  max-width: 220px;
+  padding: 7px 11px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #2d3a2e;
+  font: 600 12px/1.35 'Nunito', 'Segoe UI', system-ui, sans-serif;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.18);
+  text-align: center;
+  white-space: normal;
+  width: max-content;
+}
+.bubble.thinking {
+  font-size: 16px;
+  letter-spacing: 2px;
+  padding: 3px 12px;
+}
+
 .hint {
   right: 16px;
   bottom: 16px;

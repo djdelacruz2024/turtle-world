@@ -15,11 +15,16 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field, ValidationError
 
+from .brain.brain import Brain
+from .brain.client import BrainClient
+from .brain.settings import BrainSettings
 from .commands import apply, command_adapter
 from .runtime import Runtime
 from .store import Store
 
 DEFAULT_DB = Path(__file__).resolve().parent.parent / "data" / "turtle.db"
+
+log = logging.getLogger("turtle")
 
 # Only the local UI may connect. Stops any random website you visit from driving your turtle
 # through your browser (cross-site WebSocket hijacking).
@@ -31,13 +36,22 @@ class Decision(BaseModel):
     message: str | None = Field(default=None, max_length=500)
 
 
-def create_app(db_path: str | Path | None = None, tick_hz: float = 10.0) -> FastAPI:
+def create_app(
+    db_path: str | Path | None = None,
+    tick_hz: float = 10.0,
+    brain_settings: BrainSettings | None = None,
+    brain_client: BrainClient | None = None,
+) -> FastAPI:
+    """`brain_settings` defaults to server/.env. Tests pass a fake client so nothing is spent."""
     db = db_path or os.environ.get("TURTLE_DB_PATH") or DEFAULT_DB
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         store = Store(db)
-        runtime = Runtime(store, tick_hz=tick_hz)
+        settings = brain_settings or BrainSettings.load()
+        brain = Brain(settings, store, brain_client)
+        log.info("mind: %s (model %s)", brain.status(), brain.model)
+        runtime = Runtime(store, tick_hz=tick_hz, brain=brain)
         app.state.runtime = runtime
         await runtime.start()
         try:
@@ -94,6 +108,18 @@ def create_app(db_path: str | Path | None = None, tick_hz: float = 10.0) -> Fast
             raise HTTPException(409 if "already" in error else 404, error)
         rt.save()
         return next(r.to_wire() for r in rt.world.requests if r.id == request_id)
+
+    @app.get("/api/mind")
+    async def mind() -> dict[str, Any]:
+        """How his mind is running and what it has cost: today, this month, per call."""
+        rt = runtime()
+        view = rt.snapshot()["mind"]
+        rows = rt.store.conn.execute(
+            "SELECT at, kind, model, input_tokens, output_tokens, cache_read, cache_write, "
+            "cost_usd FROM brain_usage ORDER BY id DESC LIMIT 50"
+        ).fetchall()
+        view["recentCalls"] = [dict(r) for r in rows]
+        return view
 
     @app.get("/api/milestones")
     async def milestones() -> dict[str, Any]:

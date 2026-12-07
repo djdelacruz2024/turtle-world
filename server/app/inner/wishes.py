@@ -156,6 +156,8 @@ class Request:
     decided_day: int | None = None
     decided_at: float | None = None
     reply: str | None = None  # your note to him
+    phrased: bool = False  # has his brain put it in his own words yet
+    template: str | None = None  # the plain-words version, kept for reference
 
     def to_wire(self) -> dict[str, Any]:
         d = asdict(self)

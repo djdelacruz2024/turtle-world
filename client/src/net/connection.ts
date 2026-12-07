@@ -39,6 +39,8 @@ export interface InnerView {
   skills: Record<string, number>
   favorites: { x: number; z: number; attachment: number }[]
   autonomous: boolean
+  beliefs: string[]
+  thinking: boolean
 }
 
 export interface SurpriseView {
@@ -77,6 +79,17 @@ export interface RequestView {
   reply: string | null
 }
 
+/** How his mind is running, and what it has cost (server/app/brain/brain.py view). */
+export interface MindView {
+  status: string
+  model?: string
+  spentToday: number
+  spentMonth: number
+  dailyAllowance?: number
+  monthlyCap?: number
+  callsToday?: number
+}
+
 export interface StateMessage {
   type: 'state'
   day: number
@@ -97,6 +110,9 @@ export interface StateMessage {
   outfit: Outfit
   latestPainting: string | null
   openRequest: RequestView | null
+  name: string | null
+  thought: { text: string; seq: number } | null
+  mind: MindView
 }
 
 export type ServerMessage =

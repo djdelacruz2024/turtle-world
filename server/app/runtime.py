@@ -8,6 +8,7 @@ from typing import Any
 
 from fastapi import WebSocket
 
+from .brain.brain import Brain
 from .sim.objects import generate_starter_world
 from .sim.world import World
 from .store import Store
@@ -16,7 +17,13 @@ log = logging.getLogger("turtle.runtime")
 
 
 class Runtime:
-    def __init__(self, store: Store, tick_hz: float = 10.0, save_every: float = 5.0) -> None:
+    def __init__(
+        self,
+        store: Store,
+        tick_hz: float = 10.0,
+        save_every: float = 5.0,
+        brain: Brain | None = None,
+    ) -> None:
         self.store = store
         self.tick_hz = tick_hz
         self.save_every = save_every
@@ -24,6 +31,9 @@ class Runtime:
         self._task: asyncio.Task[None] | None = None
         self._objects_sent = -1
         self.world = self._load_or_create()
+        self.brain = brain
+        if brain:
+            brain.attach(self.world)
 
     def _load_or_create(self) -> World:
         loaded = self.store.load_world()
@@ -59,7 +69,19 @@ class Runtime:
     async def start(self) -> None:
         self._task = asyncio.create_task(self._loop(), name="world-loop")
 
+    def snapshot(self) -> dict[str, Any]:
+        """The world's snapshot plus how his mind is running (and what it has cost)."""
+        snap = self.world.snapshot()
+        snap["mind"] = (
+            self.brain.view()
+            if self.brain
+            else {"status": "instincts only (no API key)", "spentToday": 0, "spentMonth": 0}
+        )
+        return snap
+
     async def stop(self) -> None:
+        if self.brain:
+            await self.brain.stop()
         if self._task:
             self._task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
@@ -77,6 +99,8 @@ class Runtime:
                 self.world.tick(dt)
                 self.store.append_events(self.world.drain_events())
                 self._flush_paintings(self.world)
+                if self.brain:
+                    self.brain.step(self.world)
                 if now - last_save >= self.save_every:
                     self.save()
                     last_save = now
@@ -93,7 +117,7 @@ class Runtime:
         if self.world.objects_version != self._objects_sent:
             messages.append(self.world.objects_message())
             self._objects_sent = self.world.objects_version
-        messages.append(self.world.snapshot())
+        messages.append(self.snapshot())
         for ws in list(self.clients):
             try:
                 for m in messages:
@@ -104,5 +128,5 @@ class Runtime:
     async def welcome(self, ws: WebSocket) -> None:
         """Send a new client everything it needs to draw the world."""
         await ws.send_json(self.world.objects_message())
-        await ws.send_json(self.world.snapshot())
+        await ws.send_json(self.snapshot())
         self.clients.add(ws)

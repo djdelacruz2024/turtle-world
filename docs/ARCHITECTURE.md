@@ -81,6 +81,29 @@ world or SQLite from another thread. State-changing endpoints reject foreign ori
 Every experience is logged as an event with an **importance** (1-10) taken from how strongly he
 felt it. Vivid moments will be what his M3b memory retrieves first.
 
+### The brain (M3b)
+
+`server/app/brain/`: the LLM reads his feelings; it never sets them.
+
+- **Deciding.** When his instincts are about to choose, `Brain.gate` decides whether this choice gets
+  thought over: brain available, not over budget, and either 3 minutes since the last thought or a
+  notable event (wake, friendship, milestone, skill-up, answered request...) with at least 60 s gap.
+  The world then pauses in `Awaiting` with a shortlist (top 6 by utility, one per activity kind) and
+  the brain asks the model to pick one and say his thought. If no answer arrives in 20 s, or the
+  answer is invalid, his instincts pick from the same shortlist. He never waits longer.
+- **Reflecting** (hourly, wall clock): recent vivid memories in; a summary, up to five first-person
+  beliefs, and (once) his chosen name out. Beliefs go into later decision prompts.
+- **Phrasing**: a new request's plain-words reason is rewritten in his voice; the template is kept.
+- **Prompts** (`prompts.py`): a stable system prompt (his nature, his world, how to answer; cached)
+  and a per-call user message: situation in words, beliefs, recalled memories (importance x
+  recency, half-life one game day), and the options with how strongly his instincts pull.
+- **Budget** (`budget.py`): every call's real cost from reported usage goes into `brain_usage`; a
+  call runs only if its worst case fits today's allowance (cap / 30) and the month's remainder.
+- **Safety**: the API key is read from `server/.env` only and passed straight to the SDK client,
+  never into the process environment. Tests point settings at a nonexistent file (conftest), so the
+  test suite can never spend money. A rejected key stops the brain until restart; other errors rest
+  it for two minutes.
+
 ### Shared formulas
 
 Terrain height and sun position are computed on both sides: the server to place the turtle, the

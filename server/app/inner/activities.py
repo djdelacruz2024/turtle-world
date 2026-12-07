@@ -270,13 +270,33 @@ def _reason(terms: dict[str, float], e, c: Candidate) -> str:
     return "enjoys this"
 
 
-def choose(world: World) -> Candidate | None:
-    options = [score(world, c) for c in candidates(world)]
+def pick(world: World, options: list[Candidate]) -> Candidate | None:
+    """His instincts' choice among scored options: usually the best, not always."""
     if not options:
         return None
     best = max(c.utility for c in options)
     weights = [math.exp((c.utility - best) / SOFTMAX_TEMPERATURE) for c in options]
     return world.rng.choices(options, weights=weights, k=1)[0]
+
+
+def choose(world: World) -> Candidate | None:
+    return pick(world, [score(world, c) for c in candidates(world)])
+
+
+def shortlist(world: World, n: int = 6, per_kind: int = 1) -> list[Candidate]:
+    """The best few options to think over, with at most `per_kind` of any one activity, so the
+    brain gets a real choice rather than six flowers."""
+    ranked = sorted((score(world, c) for c in candidates(world)), key=lambda c: -c.utility)
+    out: list[Candidate] = []
+    seen: dict[str, int] = {}
+    for c in ranked:
+        if seen.get(c.kind, 0) >= per_kind:
+            continue
+        seen[c.kind] = seen.get(c.kind, 0) + 1
+        out.append(c)
+        if len(out) == n:
+            break
+    return out
 
 
 # ---------------------------------------------------------------------- experiencing

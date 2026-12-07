@@ -16,7 +16,7 @@ goals, reflection, and tools, running on a budget, inside a world that persists.
 | M2 | Authoritative server simulation + SQLite persistence + WebSocket sync | ✅ |
 | M3a | Inner life: emotions, needs, mood, diminishing joy, tastes, skills, favorite places, surprises | ✅ |
 | Phase A | Companions and friendships, wardrobe, art easel and gallery, requests with your replies, milestones, research export | ✅ |
-| M3b | AI brain: the LLM decides, with memory, journal, reflection, budget, evals | next |
+| M3b | AI brain: chooses with his feelings and memories, reflects, names himself, phrases requests, on a hard budget | ✅ |
 | M4 | Owner interaction: chat, journal, goals, activity feed | |
 | M5 | Autonomous world building | |
 | M6 | GitHub: reads his own repo, commits his dev journal | |
@@ -92,6 +92,29 @@ Simulate weeks of his life in seconds:
 ```bash
 cd server && python scripts/simulate.py --days 21 --seed 3 --visits 1
 ```
+
+## Turn on his brain (M3b)
+
+Without an API key he lives on instincts (free). With one, an AI (Claude Haiku 5.5) thinks some of
+his choices over and says why in his own voice, reflects on his life about once an hour (choosing
+his own name the first time), and puts his requests into his own words.
+
+1. At [console.anthropic.com](https://console.anthropic.com), add **prepaid credits** (e.g. $5)
+   with **auto-reload off**. That's the outer safety net: he can never spend more than is loaded.
+2. Create an API key.
+3. Copy `.env.example` to `server/.env` and paste the key after `ANTHROPIC_API_KEY=`.
+   **Only there.** Don't set it as a system environment variable: Claude Code and other programs
+   would pick it up.
+4. Restart the server. The HUD's *Mind* line shows `AI (Haiku 5.5)` and what he's spent today and
+   this month.
+
+Costs: about $0.0003 per decision, at most one every 3 minutes (sooner for notable moments, but never
+closer than a minute apart), plus an hourly reflection: roughly **$0.0075 per hour** of running,
+about $5.40 a month if left on 24/7. A hard cap (`TURTLE_MONTHLY_BUDGET_USD`, default $5) is checked
+against real usage before every call; when the day's share is spent he goes back to instincts until
+tomorrow. `TURTLE_KILL_SWITCH=1` stops all calls. `GET /api/mind` lists recent calls and their cost.
+
+See exactly what he'd be sent, for free: `python scripts/preview_brain.py`.
 
 ## Tests
 

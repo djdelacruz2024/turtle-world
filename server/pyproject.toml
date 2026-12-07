@@ -3,6 +3,7 @@ name = "turtle-world-server"
 version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
+  "anthropic>=2.17",
   "fastapi>=0.115",
   "uvicorn[standard]>=0.30",
 ]
@@ -22,6 +23,8 @@ select = ["E", "F", "I", "B", "UP"]
 "app/inner/activities.py" = ["E501"]
 # His requests are whole sentences in his voice.
 "app/inner/wishes.py" = ["E501"]
+# The brain's prompts are prose sent to the model; wrapping them would change what it reads.
+"app/brain/prompts.py" = ["E501"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

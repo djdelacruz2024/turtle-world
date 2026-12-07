@@ -6,6 +6,7 @@ import {
   type ConnectionStatus,
   defaultServerUrl,
   type InnerView,
+  type MindView,
   type Outfit,
   type RequestView,
   type ServerMessage,
@@ -61,6 +62,9 @@ interface WorldState {
   outfit: Outfit
   latestPainting: string | null
   openRequest: RequestView | null
+  name: string | null
+  thought: { text: string; seq: number } | null
+  mind: MindView | null
 
   objects: WorldObject[]
 
@@ -107,6 +111,9 @@ function applyState(msg: StateMessage, prev: WorldState): Partial<WorldState> {
     outfit:
       msg.outfit && JSON.stringify(msg.outfit) !== JSON.stringify(prev.outfit) ? msg.outfit : prev.outfit,
     latestPainting: msg.latestPainting ?? null,
+    name: msg.name ?? null,
+    thought: (msg.thought?.seq ?? 0) === (prev.thought?.seq ?? 0) ? prev.thought : msg.thought,
+    mind: msg.mind ?? null,
     openRequest:
       (msg.openRequest?.id ?? null) === (prev.openRequest?.id ?? null) ? prev.openRequest : msg.openRequest,
   }
@@ -136,6 +143,9 @@ export const useWorld = create<WorldState>((set, get) => ({
   outfit: { hat: null, face: null, neck: null },
   latestPainting: null,
   openRequest: null,
+  name: null,
+  thought: null,
+  mind: null,
 
   objects: [],
 

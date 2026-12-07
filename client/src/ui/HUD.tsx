@@ -16,6 +16,16 @@ const SPEEDS: [string, number][] = [
 
 const WEATHER_ICON = { clear: '☀️', cloudy: '☁️', rain: '🌧️' } as const
 
+/** "claude-haiku-5-5" -> "Haiku 5.5" */
+function modelName(id?: string): string {
+  const m = id?.match(/^claude-([a-z]+)-(\d+)-(\d+)$/)
+  return m ? `${m[1][0].toUpperCase()}${m[1].slice(1)} ${m[2]}.${m[3]}` : (id ?? 'AI')
+}
+
+function usd(n: number, digits: number): string {
+  return `$${n.toFixed(digits)}`
+}
+
 export function HUD() {
   // Select coarse values so the HUD re-renders a few times per game minute, not every frame.
   const clock = useWorld((s) => formatClock(s.day, s.timeOfDay))
@@ -26,6 +36,8 @@ export function HUD() {
   const timeScale = useWorld((s) => s.timeScale)
   const activity = useWorld((s) => s.activity)
   const status = useWorld((s) => s.status)
+  const name = useWorld((s) => s.name)
+  const mind = useWorld((s) => s.mind)
   const [open, setOpen] = useState<'gallery' | 'requests' | 'life' | null>(null)
   const asking = useWorld((s) => s.openRequest)
   const autonomous = useWorld((s) => s.inner?.autonomous ?? true)
@@ -35,7 +47,7 @@ export function HUD() {
   return (
     <>
       <div className="panel status">
-        <div className="title">🐢 Turtle World</div>
+        <div className="title">🐢 {name ?? 'Turtle World'}</div>
         <div className="clock">
           {clock} <span title={weather}>{night && weather === 'clear' ? '🌙' : WEATHER_ICON[weather]}</span>
         </div>
@@ -43,7 +55,11 @@ export function HUD() {
         <div className={`conn ${status}`}>
           {status === 'online' ? '● World server connected' : status === 'connecting' ? '○ Connecting to world server…' : '○ World server offline · retrying'}
         </div>
-        <div className="brain">Mind: instincts (rule-based) · AI brain arrives in M3b</div>
+        <div className="brain">
+          {mind?.status === 'ai'
+            ? `Mind: AI (${modelName(mind.model)}) · ${usd(mind.spentToday, 3)} today · ${usd(mind.spentMonth, 2)} of ${usd(mind.monthlyCap ?? 5, 0)} this month`
+            : `Mind: ${mind?.status ?? 'instincts only'}`}
+        </div>
       </div>
 
       <div className="panel places">
