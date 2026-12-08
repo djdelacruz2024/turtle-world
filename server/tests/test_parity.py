@@ -11,8 +11,20 @@ import gen_parity  # noqa: E402
 
 
 def test_parity_file_is_current() -> None:
+    # Within 1e-9, not exactly: sin/cos differ in the last bits between operating systems
+    # (Windows vs the Linux CI runner), but a real formula change is far bigger than that.
     on_disk = json.loads(gen_parity.PARITY_FILE.read_text())
-    assert on_disk == gen_parity.build(), "terrain changed: run python scripts/gen_parity.py"
+    fresh = gen_parity.build()
+    assert on_disk.keys() == fresh.keys()
+    for key in fresh:
+        a, b = flatten(on_disk[key]), flatten(fresh[key])
+        assert len(a) == len(b), f"{key}: sample count changed: run python scripts/gen_parity.py"
+        worst = max(abs(x - y) for x, y in zip(a, b, strict=True))
+        assert worst < 1e-9, f"{key} changed by {worst:g}: run python scripts/gen_parity.py"
+
+
+def flatten(v) -> list[float]:
+    return [x for item in v for x in (flatten(item) if isinstance(item, list) else [item])]
 
 
 def test_mulberry32_matches_js() -> None:
