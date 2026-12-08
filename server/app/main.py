@@ -13,6 +13,7 @@ from typing import Any
 from fastapi import FastAPI, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import PlainTextResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ValidationError
 
 from .brain.brain import Brain
@@ -23,12 +24,20 @@ from .runtime import Runtime
 from .store import Store
 
 DEFAULT_DB = Path(__file__).resolve().parent.parent / "data" / "turtle.db"
+# The built viewer (npm run build). When present, the server serves it, so one process runs it all.
+CLIENT_DIST = Path(__file__).resolve().parents[2] / "client" / "dist"
 
 log = logging.getLogger("turtle")
 
 # Only the local UI may connect. Stops any random website you visit from driving your turtle
 # through your browser (cross-site WebSocket hijacking).
-ALLOWED_ORIGINS = {"http://localhost:5173", "http://127.0.0.1:5173"}
+# 5173: the dev viewer (npm run dev). 8000: the built viewer served by this server (run-turtle.cmd).
+ALLOWED_ORIGINS = {
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://localhost:8000",
+    "http://127.0.0.1:8000",
+}
 
 
 class Decision(BaseModel):
@@ -41,6 +50,7 @@ def create_app(
     tick_hz: float = 10.0,
     brain_settings: BrainSettings | None = None,
     brain_client: BrainClient | None = None,
+    client_dist: Path | None = CLIENT_DIST,
 ) -> FastAPI:
     """`brain_settings` defaults to server/.env. Tests pass a fake client so nothing is spent."""
     db = db_path or os.environ.get("TURTLE_DB_PATH") or DEFAULT_DB
@@ -188,6 +198,10 @@ def create_app(
             pass
         finally:
             rt.clients.discard(websocket)
+
+    # Last, so /api and /ws always win: everything else is the viewer, if it has been built.
+    if client_dist is not None and (client_dist / "index.html").exists():
+        app.mount("/", StaticFiles(directory=client_dist, html=True), name="viewer")
 
     return app
 

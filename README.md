@@ -30,18 +30,30 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design.
 
 Requirements: Node 24+, Python 3.12+.
 
+**One-time setup:**
+
 ```bash
-# 1. the world server (the turtle lives here)
 cd server
 python -m venv .venv
 .venv/Scripts/activate   # or: source .venv/bin/activate
 pip install -e ".[dev]"
-uvicorn app.main:app --port 8000
-
-# 2. the viewer
-cd client
+cd ../client
 npm install
-npm run dev          # http://localhost:5173
+```
+
+**Every day: one command, one window.** On Windows, double-click `run-turtle.cmd`, or run
+`.\run-turtle.cmd` from the repo root. It builds the viewer, starts the world server, and opens
+http://localhost:8000. Close the window (or press Ctrl+C) to stop him. On macOS/Linux:
+
+```bash
+(cd client && npx vite build) && cd server && .venv/bin/uvicorn app.main:app --port 8000
+```
+
+**Working on the viewer? Use two terminals** so code changes show up instantly:
+
+```bash
+cd server && uvicorn app.main:app --port 8000   # terminal 1: the world
+cd client && npm run dev                        # terminal 2: http://localhost:5173, live reload
 ```
 
 The server owns the world and keeps simulating with no browser open. The world is saved to

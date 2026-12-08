@@ -82,3 +82,20 @@ def test_world_survives_server_restart(tmp_path: Path) -> None:
     assert after["body"]["x"] == pytest.approx(before["body"]["x"], abs=0.3)
     assert after["body"]["z"] == pytest.approx(before["body"]["z"], abs=0.3)
     assert any(e["kind"] == "woke_up" for e in events)
+
+
+def test_server_serves_the_built_viewer_and_keeps_api_and_ws(tmp_path: Path) -> None:
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    (dist / "index.html").write_text("<!doctype html><title>Turtle World</title>")
+    with TestClient(create_app(tmp_path / "t.db", client_dist=dist)) as client:
+        assert "Turtle World" in client.get("/").text
+        assert client.get("/api/health").json() == {"status": "ok"}
+        with client.websocket_connect("/ws", headers={"origin": "http://localhost:8000"}) as ws:
+            assert next_of(ws, "objects")["objects"]
+
+
+def test_no_viewer_build_means_api_only(tmp_path: Path) -> None:
+    with TestClient(create_app(tmp_path / "t.db", client_dist=tmp_path / "missing")) as client:
+        assert client.get("/").status_code == 404
+        assert client.get("/api/health").status_code == 200
