@@ -446,9 +446,9 @@ def main() -> None:
         f"{len(cases)} cases x {a.reps} reps, {'FAKE' if a.fake else 'PAID'}, cap ${a.max_usd:.2f}"
     )
     t0 = time.perf_counter()
-    variants = ("baseline", "v1") if a.variant == "v1" else (a.variant,)
-    if a.variant != "v1" and not (flow / "baseline" / "results.jsonl").exists():
-        sys.exit("Run the baseline first: a later variant is compared against its frozen results.")
+    # The baseline always goes first; resume skips every case/rep it already has, so an existing
+    # baseline stays frozen and only missing repeats are filled in.
+    variants = ("baseline", a.variant)
     spend = asyncio.run(run(cases, a.reps, flow, brain, judge, a.max_usd, variants))
     print(
         f"done in {time.perf_counter() - t0:.0f}s, spent ${spend.total:.4f}"
