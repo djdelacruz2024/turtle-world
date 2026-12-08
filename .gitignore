@@ -35,3 +35,4 @@ e2e/screenshots/
 .claude/hillclimb/**/state.json
 .claude/hillclimb/**/trajectory/
 .claude/hillclimb/decisions-fake/
+.claude/hillclimb/decisions-pilot/

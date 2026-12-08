@@ -52,7 +52,7 @@ situation. Please check that these look like the moments that matter.
 
 ````text
 NOW
-It's day 3 23:23 (night), and it's raining.
+It's day 3 23:23 (night), and there's a storm.
 He feels: quite calm, a little curious, a little joyful.
 Energy very low, company okay, novelty plenty, comfort plenty.
 He's wearing: straw hat.
@@ -151,7 +151,7 @@ Choose one (by number) and write his thought.
 
 ````text
 NOW
-It's day 14 23:23 (night), and it's raining.
+It's day 14 23:23 (night), and there's a storm.
 He feels: very joyful, very calm, quite lonely, quite curious, a little proud.
 Energy very low, company low, novelty plenty, comfort plenty.
 He's wearing: flower crown.
@@ -217,7 +217,7 @@ Choose one (by number) and write his thought.
 
 ````text
 NOW
-It's day 9 14:55 (afternoon), and it's raining.
+It's day 9 14:55 (afternoon), and there's a storm.
 He feels: very joyful, very calm, very lonely, a little proud, a little curious.
 Energy okay, company very low, novelty plenty, comfort plenty.
 He's wearing: flower crown.
@@ -250,7 +250,7 @@ Choose one (by number) and write his thought.
 
 ````text
 NOW
-It's day 12 15:06 (afternoon), and it's raining.
+It's day 12 15:06 (afternoon), and there's a storm.
 He feels: very joyful, very lonely, quite calm, a little curious, a little nervous.
 Energy okay, company very low, novelty plenty, comfort plenty.
 He's wearing: flower crown.
@@ -283,7 +283,7 @@ Choose one (by number) and write his thought.
 
 ````text
 NOW
-It's day 4 08:39 (morning), and it's raining.
+It's day 4 08:39 (morning), and there's a storm.
 He feels: very joyful, very calm, quite lonely, a little curious, a little nervous.
 Energy plenty, company very low, novelty plenty, comfort plenty.
 He's wearing: knit beanie.
@@ -316,7 +316,7 @@ Choose one (by number) and write his thought.
 
 ````text
 NOW
-It's day 7 14:52 (afternoon), and it's raining.
+It's day 7 14:52 (afternoon), and there's a storm.
 He feels: very joyful, quite lonely, quite calm, quite proud, a little nervous.
 Energy okay, company very low, novelty plenty, comfort plenty.
 He's wearing: rain hood.
@@ -349,7 +349,7 @@ Choose one (by number) and write his thought.
 
 ````text
 NOW
-It's day 11 18:18 (evening), and it's raining.
+It's day 11 18:18 (evening), and there's a storm.
 He feels: very joyful, quite calm, a little curious, a little nervous.
 Energy okay, company plenty, novelty plenty, comfort plenty.
 He's wearing: flower crown.
@@ -382,7 +382,7 @@ Choose one (by number) and write his thought.
 
 ````text
 NOW
-It's day 15 05:37 (morning), and it's raining.
+It's day 15 05:37 (morning), and there's a storm.
 He feels: very sad, quite calm, a little curious, a little joyful.
 Energy plenty, company okay, novelty okay, comfort plenty.
 He's wearing: flower crown.
@@ -481,7 +481,7 @@ Choose one (by number) and write his thought.
 
 ````text
 NOW
-It's day 14 05:37 (morning), and it's raining.
+It's day 14 05:37 (morning), and there's a storm.
 He feels: very sad, quite calm, a little curious, a little joyful.
 Energy plenty, company okay, novelty okay, comfort plenty.
 He's wearing: flower crown.
@@ -580,7 +580,7 @@ Choose one (by number) and write his thought.
 
 ````text
 NOW
-It's day 8 05:37 (morning), and it's raining.
+It's day 8 05:37 (morning), and there's a storm.
 He feels: very lonely, quite calm, a little curious, a little joyful, a little sad.
 Energy plenty, company very low, novelty okay, comfort plenty.
 He's wearing: rain hood.
@@ -613,7 +613,7 @@ Choose one (by number) and write his thought.
 
 ````text
 NOW
-It's day 7 05:37 (morning), and it's raining.
+It's day 7 05:37 (morning), and there's a storm.
 He feels: very lonely, quite calm, a little curious, a little sad, a little joyful.
 Energy plenty, company very low, novelty okay, comfort plenty.
 He's wearing: straw hat.
@@ -679,7 +679,7 @@ Choose one (by number) and write his thought.
 
 ````text
 NOW
-It's day 13 08:51 (morning), and it's raining.
+It's day 13 08:51 (morning), and there's a storm.
 He feels: very lonely, very joyful, quite calm, a little curious, a little sad.
 Energy plenty, company very low, novelty plenty, comfort plenty.
 He's wearing: knit beanie.
@@ -778,7 +778,7 @@ Choose one (by number) and write his thought.
 
 ````text
 NOW
-It's day 8 05:37 (morning), and it's raining.
+It's day 8 05:37 (morning), and there's a storm.
 He feels: very bored, quite calm, a little curious, a little joyful.
 Energy plenty, company plenty, novelty very low, comfort plenty.
 He's wearing: flower crown.
@@ -811,7 +811,7 @@ Choose one (by number) and write his thought.
 
 ````text
 NOW
-It's day 5 08:45 (morning), and it's raining.
+It's day 5 08:45 (morning), and there's a storm.
 He feels: very bored, quite calm, quite joyful, a little curious, a little nervous.
 Energy plenty, company okay, novelty very low, comfort plenty.
 He's wearing: straw hat.
@@ -1240,7 +1240,7 @@ Choose one (by number) and write his thought.
 
 ````text
 NOW
-It's day 3 05:37 (morning), and it's raining.
+It's day 3 05:37 (morning), and there's a storm.
 He feels: quite calm, a little curious, a little joyful.
 Energy plenty, company okay, novelty plenty, comfort plenty.
 He's wearing: straw hat.

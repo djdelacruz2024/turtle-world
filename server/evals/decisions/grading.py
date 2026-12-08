@@ -64,8 +64,10 @@ CRITERIA = {
         "events, creatures, objects, names, or relationships that are not present."
     ),
     "thought_matches": (
-        "His thought fits the activity that was chosen and his described feelings. FAIL if it talks "
-        "about doing something else, or expresses a feeling contradicting the situation."
+        "His thought clearly connects to the activity that was chosen (names it, or plainly implies "
+        "it or why he wants it) and is consistent with his described feelings. FAIL if it is vague "
+        "or empty of content (for example 'I don't know' or 'okay'), talks about doing something "
+        "else, or expresses a feeling that contradicts the situation."
     ),
 }
 

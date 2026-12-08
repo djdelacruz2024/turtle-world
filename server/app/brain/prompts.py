@@ -25,6 +25,7 @@ if TYPE_CHECKING:
     from ..sim.world import World
 
 THOUGHT_MAX = 200
+STORM_OVERCAST = 0.8  # matches World.tick's storm threshold
 BELIEF_MAX = 160
 MAX_BELIEFS = 5
 NAME_MAX = 16
@@ -316,8 +317,14 @@ def situation(world: World) -> list[str]:
     inner = world.inner
     t = world.time_of_day
     part = "night" if is_night(t) else "morning" if t < 12 else "afternoon" if t < 17 else "evening"
-    weather = {"clear": "clear", "cloudy": "cloudy", "rain": "raining"}[world.weather]
-    lines = [f"It's {_when(world.day, t)} ({part}), and it's {weather}."]
+    # Heavy overcast is a storm: the same threshold that makes him nervous (World.tick).
+    if world.weather == "rain" and world.overcast > STORM_OVERCAST:
+        weather = "there's a storm"
+    else:
+        weather = {"clear": "it's clear", "cloudy": "it's cloudy", "rain": "it's raining"}[
+            world.weather
+        ]
+    lines = [f"It's {_when(world.day, t)} ({part}), and {weather}."]
 
     e = inner.emotions.as_dict()
     felt = [

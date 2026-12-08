@@ -234,6 +234,14 @@ def test_feelings_read_naturally() -> None:
     assert "very joyful" in feels and "quite sad" in feels
 
 
+def test_storms_are_named_as_storms() -> None:
+    w = World(generate_starter_world(), rng=random.Random(1))
+    w.set_weather("rain", instant=True)  # overcast 0.85: a storm
+    assert "there's a storm" in prompts.situation(w)[0]
+    w.overcast = 0.65
+    assert "it's raining" in prompts.situation(w)[0]
+
+
 def test_cleaning_answers() -> None:
     assert prompts.clean_name("  pebble!! the turtle ") == "Pebble"
     assert prompts.clean_name("x") is None
