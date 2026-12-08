@@ -64,6 +64,40 @@ Fits needs, by situation (5 cases × 3 repeats each):
   "shy", which is in the brain's world description but not in what the judge sees. The grounded
   score is slightly understated.
 
+## v2: fix the weaknesses, then measure (2026-12-08)
+
+Changes (see `.claude/hillclimb/decisions/v2/change.md`): when he's exhausted, his options narrow
+to sleep or rest (a guardrail in code); his thought aims for 12-20 words. Judge, rubric, cases,
+and the frozen baseline were unchanged, so v1 and v2 are directly comparable. Prediction written
+before the run: exhaustion to 100%, voice up, nothing else moving beyond noise.
+
+| Metric | Instincts | v1 | v2 |
+|---|---|---|---|
+| Choice fits his feelings and needs | 62.5% | 81.7% | **85.8%** (v2 − v1: +4.2 ± 10.0, not significant) |
+| Choice fits his nature | 82.5% | 97.5% | 94.2% |
+| Thought follows the voice rules | – | 85.8% | **98.3%** (+12.5 ± 7.3, significant) |
+| Thought is grounded | – | 94.2% | 91.7% |
+| Head-to-head when choices differed | – | 64 vs 15 | 61 vs 12 |
+| Exhausted at night: fits needs | 100% | 80% | **100%** |
+| Sad: fits needs | 60% | 100% | **60%** ⚠ |
+| Median thought length (words) | – | 22 | 19 |
+
+**What worked.** Exhaustion is fixed, and guaranteed by code rather than hoped for from the
+prompt. Voice compliance rose 12.5 points; median thought length fell from 22 to 19 words.
+
+**What didn't go as predicted: sadness during storms.** The drop is two cases (d11, d14): he's
+sad, it's storming, and he's easily rattled by storms. v1 painted at the cozy easel (5 of 6
+times); v2 mostly danced in the rain or explored, both tagged "haven't done it in a while". It is
+only five cases, so it may be noise, but it's the same pattern as v1's exhaustion failure:
+**the novelty note pulls the AI toward fresh things over what he needs.** The v2 guardrail
+fixed one symptom (exhaustion); the root cause, how strongly novelty is presented, remains. The
+small prompt edit may also have shifted choices: LLM behavior is sensitive to wording, which is
+why every change is measured.
+
+**Decision.** Keep v2: the exhaustion guardrail is enforced by code, and the voice gain is
+significant. Next, confirm the sad-in-storm effect with more repeats on just those cases before
+changing anything (cheap), then address the root cause: how novelty is presented to the brain.
+
 ## Caveats
 
 The judge is a model, calibrated with the owner's pilot review and a bad-answer check but not
@@ -72,7 +106,7 @@ lonely (an owner decision). 15 of 40 cases are adjusted moments.
 
 ## Cost of this eval
 
-Pilot $0.060 + judge checks $0.034 + full run $1.29 = **$1.38**.
+Pilot $0.060 + judge checks $0.034 + v1 run $1.29 = $1.38. v2 run $0.86. **Total $2.24.**
 
 ## Reproduce
 
