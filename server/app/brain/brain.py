@@ -208,9 +208,8 @@ class Brain:
 
     async def _decide(self, world: World, token: int, shortlist: list) -> None:
         try:
-            options = prompts.options_for(world, shortlist)
-            system = prompts.system_prompt(world.name, world.inner.personality)
-            user = prompts.decision_prompt(world, options, self._memories(world, 10))
+            events = self.store.recent_events(MEMORY_WINDOW)
+            system, user, options = prompts.decision_request(world, shortlist, events)
             answer = await self._call("decide", system, user, prompts.Decision, DECIDE_MAX_TOKENS)
             if answer is not None and 1 <= answer.choice <= len(options):
                 world.accept_choice(token, answer.choice - 1, prompts.clean_thought(answer.thought))

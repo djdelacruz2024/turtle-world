@@ -574,7 +574,8 @@ class World:
         level = act.finish(self, run.plan, spent)
         if level:
             hobby = act.HOBBY_FOR[run.plan.kind]
-            self.log_event("skill_up", hobby=hobby, level=level, importance=7)
+            # Level 1 is nice; level 5 is a milestone in his life.
+            self.log_event("skill_up", hobby=hobby, level=level, importance=min(7, 3 + level))
         self.run = None
         self.pose = None
         self.activity = "Deciding what to do"

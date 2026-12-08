@@ -179,6 +179,8 @@ def describe_event(e: dict[str, Any]) -> str | None:
         case "experienced":
             if d.get("surprise"):
                 line = act.SURPRISE_LINES.get(d["surprise"], "Watching something wonderful")
+            elif d["activity"] == "visit_friend" and d.get("target", "").split("-")[0] in SPECIES:
+                line = f"Spending time with {SPECIES[d['target'].split('-')[0]].label}"
             elif d["activity"] in act.CATALOG:
                 line = act.CATALOG[d["activity"]].line
             else:
@@ -293,11 +295,15 @@ def options_for(world: World, shortlist: list[act.Candidate]) -> list[Option]:
         pull = "strong" if gap < 0.05 else "some" if gap < 0.2 else "slight"
         nov = world.inner.novelty(c.kind, c.key, world.game_hours)
         fresh = (
-            ", haven't done it in a while"
-            if nov > 0.75
-            else ", done it a lot lately"
-            if nov < 0.35
-            else ""
+            ""
+            if c.kind == "sleep"
+            else (
+                ", haven't done it in a while"
+                if nov > 0.75
+                else ", done it a lot lately"
+                if nov < 0.35
+                else ""
+            )
         )
         out.append(Option(c, f"{_what(world, c)} ({_distance(world, c)}{fresh})", pull))
     return out
@@ -346,6 +352,20 @@ def decision_prompt(world: World, options: list[Option], memories: list[str]) ->
     parts += [f"{i}. {o.text} [pull: {o.pull}]" for i, o in enumerate(options, 1)]
     parts += ["", "Choose one (by number) and write his thought."]
     return "\n".join(parts)
+
+
+def decision_request(
+    world: World, shortlist: list[act.Candidate], events: list[dict[str, Any]]
+) -> tuple[str, str, list[Option]]:
+    """Everything one decision sends: (system prompt, user prompt, options in order).
+
+    The live brain and the eval both build decisions through this one function, so the eval
+    measures exactly what production sends.
+    """
+    options = options_for(world, shortlist)
+    system = system_prompt(world.name, world.inner.personality)
+    memories = recall(events, world.day, world.time_of_day, 10)
+    return system, decision_prompt(world, options, memories), options
 
 
 def reflection_prompt(world: World, memories: list[str]) -> str:
