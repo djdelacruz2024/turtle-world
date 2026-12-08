@@ -31,3 +31,8 @@ start "" /b powershell -NoProfile -Command "for ($i = 0; $i -lt 300; $i++) { try
 
 cd server
 .venv\Scripts\python.exe -m uvicorn app.main:app --port 8000
+if errorlevel 1 (
+  echo.
+  echo The world server stopped with an error ^(see above^). Is another copy already running?
+  pause
+)
