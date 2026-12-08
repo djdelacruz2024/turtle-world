@@ -295,7 +295,10 @@ async def run(
     brain: BrainClient,
     judge: BrainClient,
     max_usd: float,
+    variants: tuple[str, ...] = ("baseline", "v1"),
 ) -> Spend:
+    """Run the variants in order. A later AI variant (v2, v3, ...) is compared head-to-head with
+    the frozen baseline results already on disk, never a regenerated baseline."""
     spend = Spend(max_usd)
     baseline_choice: dict[tuple[str, int], str] = {}
     sem = asyncio.Semaphore(CONCURRENCY)
@@ -307,7 +310,7 @@ async def run(
             if "meta" in r and "choice_text" in r["meta"]:
                 baseline_choice[(r["prompt_id"], r["rep"])] = r["meta"]["choice_text"]
 
-    for variant in ("baseline", "v1"):
+    for variant in variants:
         out = flow / variant
         done = done_keys(out / "results.jsonl")
         todo = [(c, r) for c in cases for r in range(reps) if (c["id"], r) not in done]
@@ -351,14 +354,18 @@ async def run(
 
 def summarize(flow: Path) -> str:
     lines = []
-    for variant in ("baseline", "v1"):
+    found = sorted(
+        (p.name for p in flow.iterdir() if (p / "results.jsonl").exists()),
+        key=lambda n: (n != "baseline", n),
+    )
+    for variant in found:
         path = flow / variant / "results.jsonl"
         if not path.exists():
             continue
         rows = [r for r in map(json.loads, path.read_text().splitlines()) if r["status"] == "ok"]
         errs = flow / variant / "errors.jsonl"
         n_err = len(errs.read_text().splitlines()) if errs.exists() else 0
-        name = "instincts" if variant == "baseline" else "AI brain"
+        name = "instincts" if variant == "baseline" else f"AI brain, {variant}"
         lines.append(f"\n{variant} ({name}): {len(rows)} graded, {n_err} errors")
         for m in METRICS:
             vals = [r["grade"][m["id"]] for r in rows if m["id"] in r.get("grade", {})]
@@ -382,6 +389,11 @@ def main() -> None:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     ap.add_argument("--reps", type=int, default=3)
+    ap.add_argument(
+        "--variant",
+        default="v1",
+        help="AI variant to run: v1 also runs the baseline; v2+ reuse the frozen baseline",
+    )
     ap.add_argument("--cases", help="comma-separated case ids (default: all)")
     ap.add_argument(
         "--max-usd", type=float, default=2.50, help="stop when the eval has spent this much"
@@ -429,7 +441,10 @@ def main() -> None:
         f"{len(cases)} cases x {a.reps} reps, {'FAKE' if a.fake else 'PAID'}, cap ${a.max_usd:.2f}"
     )
     t0 = time.perf_counter()
-    spend = asyncio.run(run(cases, a.reps, flow, brain, judge, a.max_usd))
+    variants = ("baseline", "v1") if a.variant == "v1" else (a.variant,)
+    if a.variant != "v1" and not (flow / "baseline" / "results.jsonl").exists():
+        sys.exit("Run the baseline first: a later variant is compared against its frozen results.")
+    spend = asyncio.run(run(cases, a.reps, flow, brain, judge, a.max_usd, variants))
     print(
         f"done in {time.perf_counter() - t0:.0f}s, spent ${spend.total:.4f}"
         + (" (CAP REACHED)" if spend.exhausted else "")

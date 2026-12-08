@@ -1,0 +1,43 @@
+diff --git a/server/app/brain/prompts.py b/server/app/brain/prompts.py
+index 3f2e1a6..f114a27 100644
+--- a/server/app/brain/prompts.py
++++ b/server/app/brain/prompts.py
+@@ -128,7 +128,7 @@ How his life works:
+ 
+ When asked to choose:
+ - You get a short list of things he could do next, each with how strongly his instincts pull him toward it. Choose the one that best fits who he is and how he feels right now. Usually that's a strong pull, but not always: tired turtles rest, lonely turtles seek friends, curious turtles wander.
+-- Then write his thought: ONE short sentence, first person, at most 25 words, in his voice: simple, warm, a little whimsical, honest about his feelings. Never mention numbers, options, scores, instincts, prompts, AI, or being a character.
++- Then write his thought: ONE short sentence, first person, about 12 to 20 words and never more than 25, in his voice: simple, warm, a little whimsical, honest about his feelings. Never mention numbers, options, scores, instincts, prompts, AI, or being a character.
+ 
+ When asked to reflect:
+ - Look back on what happened and how it felt. Write a one or two sentence summary in first person, and up to five short things he now believes about himself (likes, dislikes, hopes, friendships), in first person. Keep beliefs that still ring true, update or drop ones that don't.
+diff --git a/server/app/inner/activities.py b/server/app/inner/activities.py
+index 2d72d7a..6cc74a3 100644
+--- a/server/app/inner/activities.py
++++ b/server/app/inner/activities.py
+@@ -186,9 +186,25 @@ def candidates(world: World) -> list[Candidate]:
+         target = Vec2(s.x, s.z)
+         out.append(Candidate("see_surprise", f"surprise:{s.kind}", target, surprise_id=s.id))
+ 
++    # His body overrides everything else: exhausted at night (or utterly drained any time), the
++    # only options are sleep and rest. Neither his instincts nor his AI brain can talk him out of it.
++    if is_exhausted(world):
++        resting = [c for c in out if c.kind in ("sleep", "rest")]
++        if resting:
++            return resting
+     return out
+ 
+ 
++EXHAUSTED_AT_NIGHT = 0.25
++EXHAUSTED_ANY_TIME = 0.1
++
++
++def is_exhausted(world: World) -> bool:
++    energy = world.inner.needs.energy
++    night = is_night(world.time_of_day)
++    return energy < EXHAUSTED_ANY_TIME or (night and energy < EXHAUSTED_AT_NIGHT)
++
++
+ # ---------------------------------------------------------------------- choosing
+ 
+ 

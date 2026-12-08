@@ -243,3 +243,11 @@ def test_old_database_gets_migrated(tmp_path: Path) -> None:
     conn.close()
     store = Store(db)
     assert store.recent_events()[0]["importance"] == 1
+
+
+def test_his_body_overrides_choices_when_exhausted(world: World) -> None:
+    world.time_of_day = 23.5
+    world.inner.needs.energy = 0.15
+    assert {c.kind for c in act.candidates(world)} <= {"sleep", "rest"}
+    world.inner.needs.energy = 0.5  # tired-ish, not exhausted: everything is still possible
+    assert len({c.kind for c in act.candidates(world)}) > 3

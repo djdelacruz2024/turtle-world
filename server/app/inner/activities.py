@@ -186,7 +186,23 @@ def candidates(world: World) -> list[Candidate]:
         target = Vec2(s.x, s.z)
         out.append(Candidate("see_surprise", f"surprise:{s.kind}", target, surprise_id=s.id))
 
+    # His body overrides everything else: exhausted at night (or utterly drained any time), the
+    # only options are sleep and rest. Neither his instincts nor his AI brain can talk him out of it.
+    if is_exhausted(world):
+        resting = [c for c in out if c.kind in ("sleep", "rest")]
+        if resting:
+            return resting
     return out
+
+
+EXHAUSTED_AT_NIGHT = 0.25
+EXHAUSTED_ANY_TIME = 0.1
+
+
+def is_exhausted(world: World) -> bool:
+    energy = world.inner.needs.energy
+    night = is_night(world.time_of_day)
+    return energy < EXHAUSTED_ANY_TIME or (night and energy < EXHAUSTED_AT_NIGHT)
 
 
 # ---------------------------------------------------------------------- choosing
