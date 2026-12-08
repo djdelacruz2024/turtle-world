@@ -294,19 +294,9 @@ def options_for(world: World, shortlist: list[act.Candidate]) -> list[Option]:
     for c in shortlist:
         gap = best - c.utility
         pull = "strong" if gap < 0.05 else "some" if gap < 0.2 else "slight"
-        nov = world.inner.novelty(c.kind, c.key, world.game_hours)
-        fresh = (
-            ""
-            if c.kind == "sleep"
-            else (
-                ", haven't done it in a while"
-                if nov > 0.75
-                else ", done it a lot lately"
-                if nov < 0.35
-                else ""
-            )
-        )
-        out.append(Option(c, f"{_what(world, c)} ({_distance(world, c)}{fresh})", pull))
+        # No freshness note ("haven't done it in a while"): novelty is already part of the pull,
+        # and repeating it in words made the brain chase novelty over his needs (eval v1, v2).
+        out.append(Option(c, f"{_what(world, c)} ({_distance(world, c)})", pull))
     return out
 
 

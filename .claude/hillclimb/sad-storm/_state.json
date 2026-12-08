@@ -1,0 +1,48 @@
+{
+  "metrics": [
+    {
+      "id": "fit",
+      "label": "Fits needs",
+      "kind": "binary"
+    },
+    {
+      "id": "nature",
+      "label": "Fits nature",
+      "kind": "binary"
+    },
+    {
+      "id": "win",
+      "label": "Head-to-head",
+      "kind": "float",
+      "scale": 1
+    },
+    {
+      "id": "valid",
+      "label": "Valid choice",
+      "kind": "binary"
+    },
+    {
+      "id": "voice",
+      "label": "Voice OK",
+      "kind": "binary"
+    },
+    {
+      "id": "grounded",
+      "label": "Grounded",
+      "kind": "binary"
+    },
+    {
+      "id": "matches",
+      "label": "Thought fits",
+      "kind": "binary"
+    }
+  ],
+  "harness_paths": [
+    "server/evals/decisions/run_eval.py",
+    "server/evals/decisions/grading.py",
+    "server/evals/decisions/cases.jsonl",
+    "server/app/brain/prompts.py",
+    "server/app/inner/activities.py"
+  ],
+  "harness_sha": "045042a78521dea75c6759708d6a7afc0ad6696d5ff736438ddb6a65bea17b3e"
+}

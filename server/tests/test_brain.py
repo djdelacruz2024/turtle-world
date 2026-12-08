@@ -439,3 +439,11 @@ def test_app_with_a_fake_brain_thinks(tmp_path: Path) -> None:
             time.sleep(0.1)
         assert fake.calls, "the brain was never asked anything"
         assert client.get("/api/mind").json()["status"] == "ai"
+
+
+def test_options_dont_repeat_novelty_in_words() -> None:
+    from app.inner import activities as act
+
+    w = World(generate_starter_world(), rng=random.Random(1))
+    text = "\n".join(o.text for o in prompts.options_for(w, act.shortlist(w)))
+    assert "in a while" not in text and "a lot lately" not in text  # novelty lives in the pull
