@@ -116,6 +116,11 @@ tomorrow. `TURTLE_KILL_SWITCH=1` stops all calls. `GET /api/mind` lists recent c
 
 See exactly what he'd be sent, for free: `python scripts/preview_brain.py`.
 
+**Demo mode.** Keep `TURTLE_KILL_SWITCH=1` day to day (he lives on instincts, free). For a demo,
+set `TURTLE_KILL_SWITCH=0` and `TURTLE_DECISION_SECONDS=45` in `server/.env` and restart the
+server: within a minute he pauses to think and a thought bubble appears (about $0.01 per hour).
+His name, beliefs, and memories persist while the brain is off, so he's still himself in a demo.
+
 ## Does the AI brain choose well? (evaluation)
 
 On 40 real decision moments (5 each: exhausted, storm, sad, lonely, bored, friend nearby, happy,
