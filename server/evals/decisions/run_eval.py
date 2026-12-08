@@ -399,6 +399,11 @@ def main() -> None:
         "--max-usd", type=float, default=2.50, help="stop when the eval has spent this much"
     )
     ap.add_argument("--fake", action="store_true", help="free plumbing test with fake models")
+    ap.add_argument(
+        "--flow",
+        default="decisions",
+        help="results folder under .claude/hillclimb/ (e.g. a focused subset)",
+    )
     ap.add_argument("--approve-harness", action="store_true", help="owner approves this eval code")
     a = ap.parse_args()
 
@@ -415,7 +420,7 @@ def main() -> None:
         )
         judge = FakeBrainClient(fake_judge, model="fake")
     else:
-        flow = REPO / ".claude" / "hillclimb" / "decisions"
+        flow = REPO / ".claude" / "hillclimb" / a.flow
         state_path = flow / "_state.json"
         sha = harness_sha()
         state = json.loads(state_path.read_text()) if state_path.exists() else {}
