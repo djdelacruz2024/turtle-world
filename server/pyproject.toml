@@ -8,6 +8,10 @@ dependencies = [
   "uvicorn[standard]>=0.30",
 ]
 
+[tool.setuptools.packages.find]
+# The installable package is app/. evals/ (eval harness) and scripts/ run from the server folder.
+include = ["app*"]
+
 [project.optional-dependencies]
 dev = ["pytest>=8", "httpx>=0.27", "ruff>=0.6"]
 
@@ -30,3 +34,5 @@ select = ["E", "F", "I", "B", "UP"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Import app/ and evals/ from the server folder even when run as plain `pytest` (as CI does).
+pythonpath = ["."]
