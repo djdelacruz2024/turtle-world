@@ -25,6 +25,8 @@ select = ["E", "F", "I", "B", "UP"]
 "app/inner/wishes.py" = ["E501"]
 # The brain's prompts are prose sent to the model; wrapping them would change what it reads.
 "app/brain/prompts.py" = ["E501"]
+# Eval harness: judge criteria are prose, and row-building lines read better unwrapped.
+"evals/**" = ["E501"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

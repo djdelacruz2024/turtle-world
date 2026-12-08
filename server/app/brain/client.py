@@ -30,6 +30,7 @@ class CallResult[T: BaseModel]:
     usage: Usage
     request_id: str | None = None
     stop_reason: str | None = None
+    model: str | None = None  # the model that actually served the request
 
 
 class BrainClient(Protocol):
@@ -43,13 +44,16 @@ class BrainClient(Protocol):
 class AnthropicBrainClient:
     """The real brain: Claude through the official SDK."""
 
-    def __init__(self, api_key: str, model: str, timeout: float = 30.0) -> None:
+    def __init__(
+        self, api_key: str, model: str, timeout: float = 30.0, effort: str = "low"
+    ) -> None:
         import anthropic  # imported here so the server runs without the SDK when the brain is off
 
         self._anthropic = anthropic
         # The key is passed explicitly; the SDK never looks for one in the environment here.
         self._client = anthropic.AsyncAnthropic(api_key=api_key, timeout=timeout, max_retries=2)
         self.model = model
+        self.effort = effort
 
     async def call[T: BaseModel](
         self, system: str, user: str, schema: type[T], max_tokens: int
@@ -63,7 +67,7 @@ class AnthropicBrainClient:
                 system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
                 messages=[{"role": "user", "content": user}],
                 # Small choices don't need deep thought: low effort keeps thinking tokens few.
-                output_config={"effort": "low"},
+                output_config={"effort": self.effort},
                 output_format=schema,
             )
         except a.AuthenticationError as e:
@@ -92,7 +96,7 @@ class AnthropicBrainClient:
         answer = (
             None if response.stop_reason in ("refusal", "max_tokens") else response.parsed_output
         )
-        return CallResult(answer, usage, response._request_id, response.stop_reason)
+        return CallResult(answer, usage, response._request_id, response.stop_reason, response.model)
 
 
 @dataclass

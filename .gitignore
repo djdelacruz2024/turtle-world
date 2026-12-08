@@ -28,3 +28,10 @@ dist/
 Thumbs.db
 e2e/screenshots/
 *.egg-info/
+
+# eval outputs: transcripts and generated reports stay local
+.claude/hillclimb/**/traces/
+.claude/hillclimb/**/report.html
+.claude/hillclimb/**/state.json
+.claude/hillclimb/**/trajectory/
+.claude/hillclimb/decisions-fake/
