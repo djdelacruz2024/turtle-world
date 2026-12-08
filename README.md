@@ -116,6 +116,24 @@ tomorrow. `TURTLE_KILL_SWITCH=1` stops all calls. `GET /api/mind` lists recent c
 
 See exactly what he'd be sent, for free: `python scripts/preview_brain.py`.
 
+## Does the AI brain choose well? (evaluation)
+
+On 40 real decision moments (5 each: exhausted, storm, sad, lonely, bored, friend nearby, happy,
+ordinary), Claude Haiku 5.5 and his rule-based instincts chose from the same options, and a
+Claude Sonnet 5.5 judge graded every choice:
+
+| | Instincts | AI brain |
+|---|---|---|
+| Choice fits his feelings and needs | 62.5% | **81.7%** (+19 pts ± 14) |
+| Choice fits his nature | 82.5% | **97.5%** |
+| Head-to-head when they chose differently | 19% | **81%** |
+| Cost per decision | free | **$0.00015** |
+
+The AI wins most on loneliness and sadness (it goes to sit with the frog instead of smelling
+flowers alone). Its one real weakness: it once chose stargazing over sleep while exhausted.
+Full method, per-situation results, failures, and caveats:
+[server/evals/decisions/RESULTS.md](server/evals/decisions/RESULTS.md). The whole eval cost $1.38.
+
 ## Tests
 
 ```bash
