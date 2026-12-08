@@ -43,7 +43,7 @@ npm install
 
 **Every day: one command, one window.** On Windows, double-click `run-turtle.cmd`, or run
 `.\run-turtle.cmd` from the repo root. It builds the viewer, starts the world server, and opens
-http://localhost:8000. Close the window (or press Ctrl+C) to stop him. On macOS/Linux:
+http://127.0.0.1:8000 as soon as the server is ready. Close the window (or press Ctrl+C) to stop him. On macOS/Linux:
 
 ```bash
 (cd client && npx vite build) && cd server && .venv/bin/uvicorn app.main:app --port 8000

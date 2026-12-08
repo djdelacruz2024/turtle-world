@@ -23,11 +23,11 @@ call npx.cmd vite build --logLevel warn || (popd & pause & exit /b 1)
 popd
 
 echo.
-echo   Turtle World: http://localhost:8000
+echo   Turtle World: http://127.0.0.1:8000
 echo   (close this window or press Ctrl+C to stop; his world is saved)
 echo.
-rem Open the browser a few seconds from now, once the server is listening.
-start "" /b cmd /c "timeout /t 4 /nobreak >nul & start http://localhost:8000"
+rem Open the browser once the server answers (catching up after a long break can take a while).
+start "" /b powershell -NoProfile -Command "for ($i = 0; $i -lt 300; $i++) { try { Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 http://127.0.0.1:8000/api/health | Out-Null; Start-Process 'http://127.0.0.1:8000'; break } catch { Start-Sleep -Seconds 1 } }"
 
 cd server
 .venv\Scripts\python.exe -m uvicorn app.main:app --port 8000
