@@ -44,5 +44,5 @@
     "server/app/brain/prompts.py",
     "server/app/inner/activities.py"
   ],
-  "harness_sha": "045042a78521dea75c6759708d6a7afc0ad6696d5ff736438ddb6a65bea17b3e"
+  "harness_sha": "b09c412a4ac543fb5154f9395e20b43ccc6ee5cc18bdbed67de5ea6c408dc46c"
 }

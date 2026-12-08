@@ -98,6 +98,39 @@ why every change is measured.
 significant. Next, confirm the sad-in-storm effect with more repeats on just those cases before
 changing anything (cheap), then address the root cause: how novelty is presented to the brain.
 
+## Confirming, then v3: a rejected hypothesis and a grading flaw (2026-12-08)
+
+**Confirmation.** The sad and storm cases (d06-d15) rerun at 5 repeats with v2 (reps 0-2 reused,
+3-4 new; `.claude/hillclimb/sad-storm/`). The drop was real at that grain: in d11 and d14 (sad
+during a storm, easily rattled by storms) v2 fit his needs 1 of 5 times each, mostly choosing to
+dance in the rain. The other 8 cases were solid (storm overall: instincts 16%, v2 96%).
+
+**v3 hypothesis: novelty was counted twice.** Each option's pull already includes freshness, and
+the text added "(haven't done it in a while)" on top. v3 removed that note, one change only.
+
+**Result: rejected.** On the same 10 cases × 5 repeats, v3 = v2: fits needs 82.0% vs 82.0%
+(paired 0.0 ± 5.8), and d11/d14 still danced in the rain 9 of 10 times. The note was not the
+cause. v3 was **reverted**: no measured benefit, and its side-effect check (all 40 cases) was
+skipped to save budget, so there was no case for shipping it.
+
+**What v3 uncovered instead: the judge grades the same choice differently.** In d14 the
+instincts *also* chose "Dance in the rain" in all 5 repeats, and the judge passed it 5/5. When
+the AI made the identical choice, the judge failed it 5/5. The difference is the AI's thought
+("The storm frightens me a little, but..."): the judge grades the choice and the thought in one
+call, so the thought colors the verdict on the choice. The instincts have no thought, so the
+judge only sees "quite calm" and passes. **The choice criteria and the thought criteria must be
+graded in separate calls**, as the eval guide recommends; they were combined here to save cost.
+
+**What this means for the numbers above.** Choice-level scores (fits needs, fits nature) for the
+AI are biased by its own thoughts. Mostly that cuts against the AI: a thought that admits fear
+turns a choice the judge would otherwise pass into a fail. The d11/d14 "regression" is partly
+this artifact (plus the AI writing a frightened thought while the situation says "quite calm").
+The direction and size of the bias on the full 40 cases are not yet measured.
+
+**The fix** (not yet run): grade each choice once per unique (case, choice), without any
+thought, so identical choices get identical grades by construction; grade thoughts in a separate
+call. Existing decisions can be re-graded without new brain calls (judge-only, about $0.50).
+
 ## Caveats
 
 The judge is a model, calibrated with the owner's pilot review and a bad-answer check but not
@@ -106,7 +139,7 @@ lonely (an owner decision). 15 of 40 cases are adjusted moments.
 
 ## Cost of this eval
 
-Pilot $0.060 + judge checks $0.034 + v1 run $1.29 = $1.38. v2 run $0.86. **Total $2.24.**
+Pilot $0.060 + judge checks $0.034 + v1 run $1.29 = $1.38. v2 run $0.86. Confirmation $0.23. v3 $0.41. **Total $2.88.**
 
 ## Reproduce
 

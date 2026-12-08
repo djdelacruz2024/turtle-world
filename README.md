@@ -137,9 +137,10 @@ Claude Sonnet 5.5 judge graded every choice:
 The AI wins most on loneliness and sadness (it goes to sit with the frog instead of smelling
 flowers alone). Its one real weakness: it once chose stargazing over sleep while exhausted.
 A second round (v2) fixed that in code (exhausted means sleep or rest, full stop) and raised
-voice-rule compliance from 86% to 98%; it also surfaced a likely side effect in sad-during-storm
-moments, now under investigation. Full method, per-situation results, failures, and caveats:
-[server/evals/decisions/RESULTS.md](server/evals/decisions/RESULTS.md). Both rounds together cost $2.24.
+voice-rule compliance from 86% to 98%. Chasing an apparent side effect then exposed a flaw in the
+grading itself: the judge graded identical choices differently depending on the AI's thought
+(fix designed, documented). Full method, per-situation results, failures, and caveats:
+[server/evals/decisions/RESULTS.md](server/evals/decisions/RESULTS.md). All rounds together cost $2.88.
 
 ## Tests
 
