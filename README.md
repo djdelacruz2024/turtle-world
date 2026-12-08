@@ -1,5 +1,7 @@
 # 🐢 Turtle World
 
+[![CI](https://github.com/djdelacruz2024/turtle-world/actions/workflows/ci.yml/badge.svg)](https://github.com/djdelacruz2024/turtle-world/actions/workflows/ci.yml)
+
 An autonomous AI turtle who lives in a persistent 3D world, decides what to do on his own,
 remembers his life, builds his own environment, and (eventually) improves his own source code
 through pull requests that a human approves.
