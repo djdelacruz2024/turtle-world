@@ -5,6 +5,13 @@ rem his world is saved when the server stops.
 setlocal
 cd /d "%~dp0"
 
+rem Already running in the background? Just open him.
+powershell -NoProfile -Command "try { Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 http://127.0.0.1:8000/api/health | Out-Null; exit 0 } catch { exit 1 }"
+if not errorlevel 1 (
+  start "" http://127.0.0.1:8000
+  exit /b 0
+)
+
 if not exist "server\.venv\Scripts\python.exe" (
   echo First-time setup is needed: see "Run it" in README.md ^(create server\.venv and pip install^).
   pause

@@ -49,6 +49,12 @@ http://127.0.0.1:8000 as soon as the server is ready. Close the window (or press
 (cd client && npx vite build) && cd server && .venv/bin/uvicorn app.main:app --port 8000
 ```
 
+**Always on, no window (Windows).** Run `install-autostart.cmd` once. From then on he starts
+hidden in the background every time you log in, and http://127.0.0.1:8000 just works (bookmark it).
+`start-turtle-background.cmd` starts him now, `stop-turtle.cmd` stops him, and
+`install-autostart.cmd remove` undoes the login start. Server output goes to `server/data/server.log`.
+He doesn't need to run all the time: when the server starts, it catches up on the time it was off.
+
 **Working on the viewer? Use two terminals** so code changes show up instantly:
 
 ```bash
