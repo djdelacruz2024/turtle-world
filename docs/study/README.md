@@ -35,6 +35,6 @@ Rule: don't look at the "what a strong answer covers" notes until you've written
 cd C:\Users\theed\projects\turtle-world
 git switch -c study/module-1     # experiment on a branch you can throw away
 # ...break things...
-git switch m3b-brain             # come back; delete the study branch when done
+git switch main                  # come back; delete the study branch when done
 git branch -D study/module-1
 ```
